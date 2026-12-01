@@ -159,7 +159,10 @@
   const SKINS_FULL = FULL.map(fullSkin);
   const SKINS_STILL = STILL.map(stillSkin);
   const ICON = img("icon.png");
-  const HAMSTER = img("hamster.png");    // the hamster cut out of the icon art
+  const HAMSTER = img("hamster-body.png"); // the hamster cut out of the icon art, gift painted out
+  const HAM_PAW = img("hamster-paw.png");  // its right paw, drawn back over the gift
+  // The gift it holds is redrawn in code (see makeGift) so it can squash like a spring.
+  const GIFT = { x: 54, y: 224, w: 138, h: 156, ax: 123, ay: 374 }; // box in hamster px; (ax, ay) = bottom centre
   const STAR = img(SPR + "dizzy_star.webp");
 
   // ---------- scene elements ----------
@@ -1106,6 +1109,90 @@
       ctx.restore();
   }
 
+  // ---------- the gift box (redrawn to match the icon art) ----------
+  let giftCanvas = null;
+  function makeGift() {
+    const R = 3; // render at 3x hamster px so squashing stays crisp
+    const c = mk(GIFT.w * R, GIFT.h * R), k = c.getContext("2d");
+    k.scale(R, R); k.translate(-GIFT.x, -GIFT.y);
+    const OUT = "#3b2116";
+    k.lineJoin = "round"; k.lineCap = "round";
+    // box
+    const bx = 58, by = 270, bw = 130, bh = 104;
+    roundRect(k, bx, by, bw, bh, 8);
+    const gb = k.createLinearGradient(0, by, 0, by + bh);
+    gb.addColorStop(0, "#5aa652"); gb.addColorStop(0.45, "#3d8c40"); gb.addColorStop(1, "#2a6a31");
+    k.fillStyle = gb; k.fill();
+    k.save(); k.clip();
+    const side = k.createLinearGradient(bx, 0, bx + bw, 0); // rounded sides
+    side.addColorStop(0, "rgba(10,40,15,0.35)"); side.addColorStop(0.18, "rgba(10,40,15,0)");
+    side.addColorStop(0.82, "rgba(10,40,15,0)"); side.addColorStop(1, "rgba(10,40,15,0.35)");
+    k.fillStyle = side; k.fillRect(bx, by, bw, bh);
+    k.fillStyle = "rgba(255,255,255,0.16)"; k.fillRect(bx, by, bw, 14); // lid edge catching light
+    // snowflakes + snow dots
+    k.strokeStyle = "rgba(236,248,228,0.92)"; k.lineWidth = 2.2;
+    const flake = (cx, cy, r) => {
+      for (let a = 0; a < 3; a++) {
+        const t = (a * Math.PI) / 3 + Math.PI / 2;
+        const dx = Math.cos(t) * r, dy = Math.sin(t) * r;
+        k.beginPath(); k.moveTo(cx - dx, cy - dy); k.lineTo(cx + dx, cy + dy); k.stroke();
+        for (const s of [-1, 1]) { // little V at each end
+          const ex = cx + s * dx * 0.7, ey = cy + s * dy * 0.7;
+          for (const b of [-0.6, 0.6]) {
+            k.beginPath(); k.moveTo(ex, ey);
+            k.lineTo(ex + Math.cos(t + b + (s < 0 ? Math.PI : 0)) * r * 0.32, ey + Math.sin(t + b + (s < 0 ? Math.PI : 0)) * r * 0.32);
+            k.stroke();
+          }
+        }
+      }
+    };
+    flake(83, 328, 13); flake(156, 334, 13);
+    const sprig = (cx, cy, r) => { // the "Y" ornament on the right face
+      k.beginPath(); k.moveTo(cx, cy + r); k.lineTo(cx, cy - r * 0.2);
+      k.moveTo(cx, cy); k.lineTo(cx - r * 0.6, cy - r * 0.8);
+      k.moveTo(cx, cy); k.lineTo(cx + r * 0.6, cy - r * 0.8); k.stroke();
+    };
+    sprig(156, 300, 9);
+    k.fillStyle = "rgba(236,248,228,0.85)";
+    for (const [x, y, r] of [[70, 290, 1.8], [96, 300, 1.4], [72, 356, 1.6], [98, 360, 1.3], [88, 286, 1.2], [140, 296, 1.5],
+      [176, 300, 1.7], [172, 352, 1.4], [142, 364, 1.6], [180, 330, 1.2], [64, 320, 1.3], [102, 340, 1.2]]) {
+      k.beginPath(); k.arc(x, y, r, 0, Math.PI * 2); k.fill();
+    }
+    k.restore();
+    roundRect(k, bx, by, bw, bh, 8); k.lineWidth = 3.2; k.strokeStyle = OUT; k.stroke();
+    // vertical ribbon
+    const rx = 105, rw = 26;
+    k.beginPath(); k.rect(rx, by - 2, rw, bh + 2);
+    const gr = k.createLinearGradient(rx, 0, rx + rw, 0);
+    gr.addColorStop(0, "#b8352a"); gr.addColorStop(0.45, "#e6573c"); gr.addColorStop(1, "#b02f25");
+    k.fillStyle = gr; k.fill();
+    k.lineWidth = 2.6; k.strokeStyle = OUT;
+    k.beginPath(); k.moveTo(rx, by); k.lineTo(rx, by + bh); k.moveTo(rx + rw, by); k.lineTo(rx + rw, by + bh); k.stroke();
+    // bow: two loops, tails and a knot
+    const loop = (cx, cy, rx2, ry2, rot) => {
+      k.save(); k.translate(cx, cy); k.rotate(rot);
+      k.beginPath(); k.ellipse(0, 0, rx2, ry2, 0, 0, Math.PI * 2);
+      const g2 = k.createRadialGradient(-rx2 * 0.35, -ry2 * 0.45, 2, 0, 0, rx2 * 1.1);
+      g2.addColorStop(0, "#fba277"); g2.addColorStop(0.45, "#e5513a"); g2.addColorStop(1, "#b2301f");
+      k.fillStyle = g2; k.fill(); k.lineWidth = 3; k.strokeStyle = OUT; k.stroke();
+      k.beginPath(); k.ellipse(rx2 * 0.35 * Math.sign(-cx + 124), ry2 * 0.2, rx2 * 0.35, ry2 * 0.45, 0, 0, Math.PI * 2);
+      k.fillStyle = "rgba(130,25,18,0.45)"; k.fill();
+      k.restore();
+    };
+    k.fillStyle = "#c93f2c"; k.lineWidth = 2.6; k.strokeStyle = OUT;
+    for (const s of [-1, 1]) { // tails
+      k.beginPath(); k.moveTo(124 + s * 4, 262); k.lineTo(124 + s * 26, 284); k.lineTo(124 + s * 16, 288); k.lineTo(124 + s * 1, 268); k.closePath();
+      k.fill(); k.stroke();
+    }
+    loop(98, 248, 22, 16, -0.35);
+    loop(152, 247, 23, 16, 0.3);
+    k.beginPath(); k.ellipse(124, 260, 11, 10, 0, 0, Math.PI * 2);
+    const gk = k.createRadialGradient(120, 256, 1, 124, 260, 12);
+    gk.addColorStop(0, "#f58a62"); gk.addColorStop(1, "#c23a28");
+    k.fillStyle = gk; k.fill(); k.lineWidth = 3; k.strokeStyle = OUT; k.stroke();
+    return c;
+  }
+
   // ---------- the giant hamster from the icon ----------
   let giant = null, shakeAmp = 0, rings = [], GIANT_FITS = null;
   /** Floor x positions where the giant fits standing (nothing over its head). */
@@ -1168,6 +1255,7 @@
       this.act = "idle"; this.timer = 0; this.bubble = null; this.j = null;
       this.rng = mulberry32(seed * 31 + 5);
       this.base = GIANT_X; this.next = Infinity; this.target = null;
+      this.gq = 0; this.gv = 0; // gift spring: + squashed, - stretched
       if (!GIANT_FITS) GIANT_FITS = giantFits(this.h, this.HW);
     }
     rand(a, b) { return a + this.rng() * (b - a); }
@@ -1194,6 +1282,7 @@
     step() {
       this.t++;
       this.sqv += -this.sq * 0.22; this.sqv *= 0.78; this.sq += this.sqv;
+      this.gv += -this.gq * 0.16; this.gv *= 0.9; this.gq += this.gv; // springy: rings a few times
       if (this.bubble && ++this.bubble.life > this.bubble.max) this.bubble = null;
       switch (this.state) {
         case "inside":
@@ -1213,9 +1302,11 @@
         }
         case "crouch":
           this.sq = Math.max(this.sq, 0.2);
+          this.gq = Math.max(this.gq, 0.18);
           if (this.t >= CROUCH_F) {
             this.j = this.arc(GIANT_X, floorTop(GIANT_X), 70);
             this.state = "fly"; this.sq = -0.25; this.dir = 1;
+            this.gv -= 0.16;
           }
           break;
         case "fly":
@@ -1236,11 +1327,13 @@
           break;
         case "prep": // crouch, then leap
           this.sq = Math.max(this.sq, 0.2);
+          this.gq = Math.max(this.gq, 0.18);
           if (this.t >= 10) {
             // crossing to the other side: arc high, over the title rather than through it
             const far = Math.abs(this.target.x - this.x) > 700;
             this.j = this.arc(this.target.x, this.target.y, far ? 400 + this.rng() * 60 : 150 + this.rng() * 80);
             this.state = "leap"; this.sq = -0.25;
+            this.gv -= 0.16;
             this.dir = this.target.x > this.x ? 1 : -1;
           }
           break;
@@ -1294,6 +1387,7 @@
     impact() {
       this.state = "rest"; this.act = "idle"; this.timer = 100; this.rot = 0;
       this.sq = 0.42;
+      this.gv += 0.42; // the gift gets squashed flat and boings back
       shakeAmp = 22;
       rings.push({ x: this.x, y: this.y, t: 0, big: true });
       for (let i = 0; i < 14; i++) particles.push({ kind: "puff", x: this.x + (this.rng() - 0.5) * this.w, y: this.y, vx: (this.rng() - 0.5) * 14, vy: -this.rng() * 4, life: 0, max: 34 + this.rng() * 14, r: 12 + this.rng() * 14 });
@@ -1307,6 +1401,7 @@
     thud() {
       this.state = "rest"; this.act = "idle"; this.timer = this.rand(40, 90);
       this.sq = 0.3; shakeAmp = Math.max(shakeAmp, 7);
+      this.gv += 0.3;
       rings.push({ x: this.x, y: this.y, t: 0, big: false });
       for (let i = 0; i < 6; i++) particles.push({ kind: "puff", x: this.x + (this.rng() - 0.5) * this.w * 0.8, y: this.y, vx: (this.rng() - 0.5) * 8, vy: -this.rng() * 2, life: 0, max: 28, r: 9 + this.rng() * 8 });
       for (const p of pets) {
@@ -1341,6 +1436,15 @@
       ctx.translate(0, -this.h * 0.45); ctx.rotate((rot * Math.PI) / 180); ctx.translate(0, this.h * 0.45);
       ctx.scale(this.dir > 0 ? -1 : 1, 1);
       ctx.drawImage(HAMSTER, -this.w / 2, -this.h, this.w, this.h);
+      if (!giftCanvas) giftCanvas = makeGift();
+      const ks = this.w / HAM_ART.w, gq = clamp(this.gq, -0.2, 0.62);
+      ctx.save();
+      ctx.translate(-this.w / 2 + GIFT.ax * ks, -this.h + GIFT.ay * ks); // squash from the bottom of the box
+      ctx.rotate(clamp(this.gv, -0.3, 0.3) * 0.35);
+      ctx.scale(1 + gq * 0.45, 1 - gq);
+      ctx.drawImage(giftCanvas, (GIFT.x - GIFT.ax) * ks, (GIFT.y - GIFT.ay) * ks, GIFT.w * ks, GIFT.h * ks);
+      ctx.restore();
+      ctx.drawImage(HAM_PAW, -this.w / 2, -this.h, this.w, this.h);
       ctx.restore();
     }
     drawBubble(ctx) { if (this.bubble) drawBubbleAt(ctx, this.x, this.y - this.h * 1.0, this.bubble); }
