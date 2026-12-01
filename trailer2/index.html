@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mooshi — trailer 2 (hero + phone)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Kodchasan:wght@400;500;600;700&display=block" rel="stylesheet" />
+<link rel="stylesheet" href="../styles.css" />
+<style>
+  /*
+   * Everything lives on a fixed 1920×1080 stage, scaled to fit the window. All motion is driven
+   * from one clock (see render(t)), so any frame can be shown exactly: ?t=4.5 or trailer2.seek(f).
+   */
+  html, body { margin: 0; height: 100%; background: #0d0b14; overflow: hidden; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; transform-origin: 0 0; background: #e9dcfb; }
+  #bg { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+
+  /* copy (the homepage hero, sized up for 1080p) */
+  .copy { position: absolute; left: 150px; top: 60px; bottom: 90px; width: 900px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; z-index: 2; }
+  .copy .pill { padding: 11px 20px; font-size: 20px; gap: 10px; box-shadow: 0 10px 30px -18px rgba(76, 22, 128, 0.35); }
+  .copy .pill .dot { width: 11px; height: 11px; animation: none; }
+  .copy h1 { margin-top: 26px; font-size: 108px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.04; }
+  .copy h1 > span { display: block; }
+  .rotator { display: block; position: relative; height: 1.12em; }
+  .rot-word { display: inline-block; animation: none; padding-right: 0.06em; }
+  .copy .lead { margin-top: 30px; max-width: 800px; font-size: 25px; line-height: 1.55; color: var(--text-2); }
+  .copy .cta { margin-top: 42px; display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
+  .copy .store-row { gap: 18px; }
+  .copy .btn-lg { min-height: 84px; padding: 0 38px; gap: 16px; }
+  .copy .btn-lg svg { width: 34px; height: 34px; }
+  .copy .btn-lg small { font-size: 15px; }
+  .copy .btn-lg b { font-size: 28px; }
+  .copy .btn-ghost { font-size: 24px; background: rgba(255, 255, 255, 0.7); }
+  .copy .btn-primary::after { animation: shine 3.6s var(--ease) infinite; }
+
+  /* phone */
+  .visual { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+  .phone2 {
+    position: absolute; left: 1174px; top: 128px; width: 433px; height: 880px; border-radius: 70px; padding: 17px;
+    background: linear-gradient(145deg, #2a1840, #120a1d);
+    box-shadow: 0 70px 120px -40px rgba(60, 15, 110, 0.65), 0 0 0 3px #3b2357 inset;
+    transform-origin: 50% 60%; will-change: transform;
+  }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 54px; overflow: hidden; background: #efe2fb; transform: translateZ(0); }
+  .screen iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+  .notch2 { position: absolute; top: 14px; left: 50%; translate: -50% 0; width: 132px; height: 38px; border-radius: 20px; background: #000; z-index: 3; }
+  .sb { position: absolute; top: 20px; left: 40px; right: 30px; display: flex; justify-content: space-between; align-items: center; z-index: 2;
+        font-weight: 700; font-size: 20px; color: #fff; text-shadow: 0 1px 8px rgba(80, 20, 140, 0.45); }
+  .sb .battery-emoji { gap: 6px; }
+  .sb .battery-emoji img { width: 26px; height: 26px; }
+  .sb .batt { width: 32px; height: 16px; border-width: 2px; border-radius: 5px; }
+  .sb .batt::after { right: -6px; top: 3px; width: 3px; height: 6px; }
+  .sb .battery-emoji em { font-size: 16px; }
+  .dock2 { position: absolute; left: 20px; right: 20px; bottom: 20px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; padding: 17px;
+           border-radius: 38px; background: rgba(255, 255, 255, 0.4); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); z-index: 2; }
+  .dock2 i { aspect-ratio: 1; display: grid; place-items: center; font-style: normal; font-size: 34px; border-radius: 22px;
+             background: rgba(255, 255, 255, 0.88); box-shadow: 0 8px 18px -10px rgba(60, 15, 110, 0.5); }
+
+  .visual .float-card { z-index: 4; padding: 18px 24px; gap: 16px; border-radius: 26px; transform-origin: 50% 50%; }
+  .visual .float-card .emoji { width: 60px; height: 60px; border-radius: 17px; font-size: 32px; }
+  .visual .float-card b { font-size: 22px; }
+  .visual .float-card small { font-size: 18px; }
+  .card-gift { left: 930px; top: 340px; }
+  .card-code { left: 1480px; top: 730px; }
+
+  /* page pets: the homepage shimeji layer (styles.css .pet), driven by the clock instead of transitions */
+  #stage #pet-layer { position: absolute; inset: 0; z-index: 6; overflow: hidden; pointer-events: none; }
+  #stage .pet { pointer-events: none; }
+  #stage .pet .bubble { transition: none; font-size: 18px; padding: 8px 16px; border-radius: 18px; }
+  #stage .pet .bubble::after { margin-left: -8px; border-width: 8px; }
+  #stage .pet .shadow { transition: none; }
+  #stage .pet .stars img { width: 26px; height: 26px; margin: -13px; }
+  #stage .pet .stars img:nth-child(1) { transform: translate(30px, 0); }
+  #stage .pet .stars img:nth-child(2) { transform: translate(-15px, 11px); }
+  #stage .pet .stars img:nth-child(3) { transform: translate(-15px, -11px); }
+  #stage .fx { position: absolute; left: 0; top: 0; font-size: 30px; line-height: 1; pointer-events: none; }
+
+  #hud { position: fixed; left: 12px; bottom: 12px; font: 12px/1.5 ui-monospace, Menlo, monospace; color: #fff;
+         background: rgba(0, 0, 0, 0.6); padding: 8px 12px; border-radius: 10px; user-select: none; z-index: 9; }
+  #hud b { color: #ffd76a; font-weight: 600; }
+  body.nohud #hud { display: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="bg" width="1920" height="1080"></canvas>
+
+  <section class="copy">
+    <span class="pill rv" data-at="0.45"><span class="dot"></span><span data-i18n="hero.pill">Free on Android &amp; iOS · 470+ characters</span></span>
+    <h1>
+      <span class="rv" data-at="0.6" data-i18n="hero.t1">Tiny pets that</span>
+      <span class="rotator rv" data-at="0.72"><span class="rot-word grad">walk</span></span>
+      <span class="rv" data-at="0.84" data-i18n="hero.t2">on your screen.</span>
+    </h1>
+    <p class="lead rv" data-at="1.05" data-i18n="hero.lead">Mooshi brings shimeji to your phone: little characters that stroll along the edges, climb the walls, hang off the ceiling and nap on top of your apps. Grab one. Toss it. It will forgive you.</p>
+    <div class="cta">
+      <div class="store-row">
+        <span class="btn btn-primary btn-lg rv" data-at="1.25" id="btn-play">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5v17a1 1 0 0 0 1.5.86l14-8.5a1 1 0 0 0 0-1.72l-14-8.5A1 1 0 0 0 5 3.5z"/></svg>
+          <span><small data-i18n="cta.small">Get it on</small><b>Google Play</b></span>
+        </span>
+        <span class="btn btn-store btn-lg rv" data-at="1.35" id="btn-ios">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.37 12.72c-.03-2.35 1.92-3.48 2.01-3.54-1.1-1.6-2.8-1.82-3.4-1.84-1.45-.15-2.83.85-3.56.85-.74 0-1.87-.83-3.08-.81-1.58.02-3.04.92-3.86 2.34-1.65 2.86-.42 7.09 1.18 9.41.79 1.14 1.72 2.42 2.95 2.37 1.18-.05 1.63-.76 3.06-.76s1.83.76 3.08.74c1.27-.02 2.08-1.16 2.86-2.3.9-1.32 1.27-2.6 1.29-2.66-.03-.01-2.48-.95-2.53-3.8zM14.5 6.3c.65-.79 1.09-1.88.97-2.97-.94.04-2.08.63-2.75 1.42-.6.7-1.13 1.82-.99 2.89 1.05.08 2.12-.53 2.77-1.34z"/></svg>
+          <span><small data-i18n="cta.small">Get it on</small><b>App Store</b></span>
+        </span>
+      </div>
+      <span class="btn btn-ghost btn-lg rv" data-at="1.45" id="btn-discord">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.3 4.4A19.6 19.6 0 0 0 15.5 3l-.6 1.2a18 18 0 0 0-5.8 0L8.5 3a19.6 19.6 0 0 0-4.8 1.4C.7 9 0 13.4.3 17.8A19.8 19.8 0 0 0 6.2 20.8l1.3-2.1a12.8 12.8 0 0 1-2-1l.5-.4a14 14 0 0 0 12 0l.5.4c-.6.4-1.3.7-2 1l1.3 2.1a19.7 19.7 0 0 0 5.9-3c.4-5.1-.7-9.5-3.4-13.4zM8.7 15.1c-1.2 0-2.1-1-2.1-2.3s.9-2.3 2.1-2.3 2.1 1.1 2.1 2.3-.9 2.3-2.1 2.3zm6.6 0c-1.2 0-2.1-1-2.1-2.3s.9-2.3 2.1-2.3 2.1 1.1 2.1 2.3-.9 2.3-2.1 2.3z"/></svg>
+        <span data-i18n="cta.discord">Join the Discord</span>
+      </span>
+    </div>
+  </section>
+
+  <div class="visual">
+    <div class="phone2" id="phone">
+      <div class="screen">
+        <iframe id="scene" title="Mooshi scene" scrolling="no"></iframe>
+        <div class="notch2"></div>
+        <div class="sb">
+          <span>9:41</span>
+          <span class="battery-emoji"><img src="../assets/sprites/s0.webp" alt="" /><i class="batt"><i></i></i><em>87%</em></span>
+        </div>
+        <div class="dock2"><i>📞</i><i>✉️</i><i>🌐</i><i>⚙️</i></div>
+      </div>
+    </div>
+    <div class="float-card card-gift" id="fc1"><span class="emoji">🎁</span><div><b data-i18n="fc.gift">Daily gift</b><small data-i18n="fc.giftsub">A new pet every day</small></div></div>
+    <div class="float-card card-code" id="fc2"><span class="emoji">🎟️</span><div><b>MOOSHI-SNOW</b><small data-i18n="fc.codesub">Event code redeemed!</small></div></div>
+  </div>
+
+  <div id="pet-layer"></div>
+</div>
+<div id="hud"></div>
+
+<script src="../i18n.js"></script>
+<script>
+/*
+ * Mooshi trailer 2: the landing-page hero as a 1920×1080 video scene, with trailer 1 (portrait
+ * layout, ../trailer/?layout=phone) playing inside the iPhone.
+ *
+ * One clock drives everything: render(t) sets every element from the time alone, and the scene in
+ * the phone is seeked to the matching frame. So playback, scrubbing and frame-by-frame recording
+ * (record.mjs) all show exactly the same picture.
+ *
+ * URL params: ?seed=1 (scene in the phone)  ?dur=16 (seconds)  ?lang=vi  ?t=4.5 (start there, paused)
+ *             ?hud=0  ?autoplay=0  ?loop=1
+ * Keys: Space play/pause · R restart · ←/→ step a frame · H HUD
+ */
+(() => {
+  "use strict";
+  const qs = new URLSearchParams(location.search);
+  const W = 1920, H = 1080, FPS = 60;
+  const DUR = Math.max(6, Math.min(120, parseFloat(qs.get("dur")) || 16));
+  const FRAMES = Math.round(DUR * FPS);
+  const SEED = parseInt(qs.get("seed"), 10) || 1;
+  const LANG = qs.get("lang") === "vi" ? "vi" : "en";
+  const LOOP = qs.get("loop") === "1";
+  if (qs.get("hud") === "0") document.body.classList.add("nohud");
+
+  // ---- timeline (seconds) ----
+  const SCENE_T0 = 0.5;          // trailer 1 starts playing in the phone
+  const PHONE_IN = [0.1, 1.1];   // phone rises in
+  const ROT_T0 = 3.2, ROT_EVERY = 2.4; // headline word changes
+  const FC1_T = 4.2;             // "Daily gift" card pops
+  let IMPACT_T = 8.3;            // the giant lands in the phone (measured from the scene on load)
+  const END_PULSE = DUR - 3;     // Google Play button pulses at the end
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const c01 = (v) => clamp(v, 0, 1);
+  const easeOutCubic = (x) => 1 - Math.pow(1 - x, 3);
+  const easeOutBack = (x, s = 1.70158) => 1 + (s + 1) * Math.pow(x - 1, 3) + s * Math.pow(x - 1, 2);
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+
+  // ---- language ----
+  const I = window.MOOSHI_I18N;
+  if (LANG === "vi") {
+    document.documentElement.lang = "vi";
+    $$("[data-i18n]").forEach((el) => { const v = I.vi[el.dataset.i18n]; if (v) el.innerHTML = v; });
+  }
+  const WORDS = I.rotate[LANG];
+
+  // ---- background: the same sky as trailer 1 (../trailer/index.html buildBackground) ----
+  const bgCanvas = $("#bg"), g = bgCanvas.getContext("2d");
+  let skyCanvas, cloudCanvas, starSprite;
+  const sparkles = [];
+  function cloudPuff(ctx, x, cy, r, inner, outer) {
+    const gr = ctx.createRadialGradient(x - r * 0.25, cy - r * 0.45, r * 0.1, x, cy, r);
+    gr.addColorStop(0, inner); gr.addColorStop(1, outer);
+    ctx.fillStyle = gr;
+    ctx.beginPath(); ctx.arc(x, cy, r, 0, Math.PI * 2); ctx.fill();
+  }
+  function star4(ctx, x, y, r) {
+    const k = r * 0.2;
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    ctx.quadraticCurveTo(x + k, y - k, x + r, y);
+    ctx.quadraticCurveTo(x + k, y + k, x, y + r);
+    ctx.quadraticCurveTo(x - k, y + k, x - r, y);
+    ctx.quadraticCurveTo(x - k, y - k, x, y - r);
+    ctx.closePath();
+  }
+  function buildBackground() {
+    skyCanvas = mk(W, H);
+    const b = skyCanvas.getContext("2d");
+    b.fillStyle = "#e9dcfb"; b.fillRect(0, 0, W, H);
+    const blobs = [
+      [180, 120, 950, "rgba(130,238,240,0.95)"],
+      [620, 60, 700, "rgba(170,215,255,0.65)"],
+      [1750, 90, 950, "rgba(244,186,236,0.80)"],
+      [1560, 820, 760, "rgba(255,240,165,0.85)"],
+      [330, 860, 760, "rgba(250,190,228,0.70)"],
+      [980, 520, 620, "rgba(240,222,255,0.60)"],
+      [1250, 380, 520, "rgba(250,205,240,0.45)"],
+    ];
+    for (const [x, y, r, col] of blobs) {
+      const gr = b.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, col); gr.addColorStop(1, col.replace(/[\d.]+\)$/, "0)"));
+      b.fillStyle = gr; b.fillRect(0, 0, W, H);
+    }
+    // a soft white wash behind the copy so the text stays readable over the cyan corner
+    const wash = b.createRadialGradient(560, 520, 0, 560, 520, 760);
+    wash.addColorStop(0, "rgba(255,255,255,0.55)"); wash.addColorStop(1, "rgba(255,255,255,0)");
+    b.fillStyle = wash; b.fillRect(0, 0, W, H);
+    const r = mulberry32(99);
+    for (let i = 0; i < 140; i++) {
+      b.fillStyle = `rgba(255,255,255,${0.25 + r() * 0.5})`;
+      b.beginPath(); b.arc(r() * W, r() * H * 0.8, 0.8 + r() * 1.8, 0, 7); b.fill();
+    }
+    const back = mk(W, H), k = back.getContext("2d");
+    const rc = mulberry32(7);
+    for (let x = -80; x < W + 120; x += 105 + rc() * 40) {
+      const rr = 110 + rc() * 70, cy = H - 30 + rc() * 40;
+      cloudPuff(k, x, cy, rr, "rgba(255,236,248,0.95)", "rgba(246,210,238,0.9)");
+    }
+    b.save(); b.filter = "blur(3px)"; b.globalAlpha = 0.85; b.drawImage(back, 0, -40); b.restore();
+
+    cloudCanvas = mk(W, H);
+    const cc = cloudCanvas.getContext("2d");
+    const rf = mulberry32(11);
+    for (let x = -60; x < W + 120; x += 95 + rf() * 50) {
+      const rr = 125 + rf() * 60, cy = H + 52 + rf() * 26;
+      cloudPuff(cc, x, cy, rr, "#ffffff", "rgba(252,228,246,1)");
+    }
+    const rs = mulberry32(5);
+    for (let i = 0; i < 46; i++) sparkles.push({ x: rs() * W, y: rs() * H * 0.78, r: 6 + rs() * 16, ph: rs() * 6.28, sp: 0.03 + rs() * 0.05 });
+    starSprite = mk(96, 96);
+    const s = starSprite.getContext("2d");
+    s.shadowColor = "rgba(255,255,255,0.95)"; s.shadowBlur = 14;
+    s.fillStyle = "#fff"; star4(s, 48, 48, 30); s.fill();
+  }
+  function drawBackground(f) {
+    g.globalAlpha = 1;
+    g.drawImage(skyCanvas, 0, 0);
+    for (const s of sparkles) {
+      const a = Math.pow(Math.sin(f * s.sp + s.ph), 2);
+      g.globalAlpha = 0.25 + a * 0.75;
+      const r = s.r * (0.7 + a * 0.4);
+      g.drawImage(starSprite, s.x - r * 1.6, s.y - r * 1.6, r * 3.2, r * 3.2);
+    }
+    g.globalAlpha = 1;
+    g.drawImage(cloudCanvas, 0, 0);
+  }
+
+  // ---- reveal (same feel as the homepage .reveal) ----
+  const reveals = $$(".rv").map((el) => ({ el, at: parseFloat(el.dataset.at) }));
+  function setReveal(el, p) {
+    const e = easeOutCubic(c01(p));
+    el.style.opacity = e;
+    el.style.transform = e >= 1 ? "" : `translateY(${28 * (1 - e)}px) scale(${0.98 + 0.02 * e})`;
+    el.style.filter = e >= 1 ? "" : `blur(${6 * (1 - e)}px)`;
+  }
+
+  // ---- headline word ----
+  const rotHost = $(".rotator"), rotWord = $(".rot-word", rotHost);
+  function renderRotator(t) {
+    if (t < ROT_T0) { rotWord.textContent = WORDS[0]; rotWord.style.cssText = ""; return; }
+    const n = Math.floor((t - ROT_T0) / ROT_EVERY) + 1, local = t - ROT_T0 - (n - 1) * ROT_EVERY;
+    if (local < 0.33) { // the old word leaves upward
+      const k = local / 0.33;
+      rotWord.textContent = WORDS[(n - 1) % WORDS.length];
+      rotWord.style.cssText = `transform: translateY(${-60 * k}%) rotate(${-6 * k}deg); opacity: ${1 - k}; filter: blur(${6 * k}px)`;
+    } else { // the new one springs in from below
+      const k = c01((local - 0.33) / 0.6), e = easeOutBack(k, 2.2);
+      rotWord.textContent = WORDS[n % WORDS.length];
+      rotWord.style.cssText = k >= 1 ? "" : `transform: translateY(${60 * (1 - e)}%) rotate(${6 * (1 - e)}deg); opacity: ${c01(k * 2.5)}; filter: blur(${6 * (1 - c01(k * 1.6))}px)`;
+    }
+  }
+
+  // ---- phone, cards, buttons ----
+  const phone = $("#phone"), fc1 = $("#fc1"), fc2 = $("#fc2"), btnPlay = $("#btn-play");
+  function shakeAt(t) {
+    const k = t - IMPACT_T;
+    if (k < 0 || k > 0.7) return [0, 0];
+    const a = 14 * Math.pow(1 - k / 0.7, 2);
+    return [Math.sin(k * 95) * a, Math.cos(k * 130) * a * 0.6];
+  }
+  /** Where the phone is at t (it rises in, then floats; pets standing on it ride along). */
+  function phoneMotion(t) {
+    const p = c01((t - PHONE_IN[0]) / (PHONE_IN[1] - PHONE_IN[0])), e = easeOutBack(p, 1.4);
+    const [sx, sy] = shakeAt(t);
+    return { p, e, x: sx, y: (1 - e) * 160 + Math.sin(t * 1.1) * 8 + sy };
+  }
+  function renderPhone(t) {
+    const m = phoneMotion(t);
+    phone.style.opacity = c01(m.p * 3);
+    // tilted while it swings in, then flat so pets can stand on its top edge
+    phone.style.transform = `perspective(1800px) translate(${m.x}px, ${m.y}px) ` +
+      `rotateY(${-(1 - m.e) * 24}deg) rotateX(${(1 - m.e) * 8}deg) rotateZ(${(1 - m.e) * 4}deg)`;
+  }
+  const cardFloat = (t, float, phase) => Math.sin(t * float + phase) * 12;
+  function popCard(el, t, at, float, phase) {
+    const k = c01((t - at) / 0.6), e = easeOutBack(k, 2.4);
+    el.style.opacity = c01(k * 3);
+    el.style.transform = `translateY(${cardFloat(t, float, phase)}px) scale(${0.4 + 0.6 * e})`;
+  }
+  function renderButtons(t) {
+    const k = t - END_PULSE;
+    const s = k > 0 ? 1 + 0.05 * Math.pow(Math.sin(k * Math.PI * 1.25), 2) : 1;
+    if (t >= 1.25 + 0.9) btnPlay.style.transform = s === 1 ? "" : `scale(${s})`;
+    btnPlay.style.boxShadow = k > 0 ? `0 18px 44px -14px rgba(139, 52, 214, ${0.35 + 0.4 * (s - 1) * 20})` : "";
+  }
+  /** CSS animations left on the page (button shine, dizzy stars): pin them to the clock too. */
+  function syncCssAnimations(t) {
+    for (const a of document.getAnimations()) { a.pause(); a.currentTime = t * 1000; }
+  }
+
+  // ---- page pets: the homepage shimeji (../shimeji.js) replayed on the clock ----
+  // Same skins, drop-in, perches, walking, sitting, rolling, side climbing, hops onto perches and
+  // dizzy hard landings, but with a seeded RNG and one step per frame, so a frame always looks the same.
+  const SPR = "../assets/sprites/";
+  const still = (n) => { const f = SPR + "skins/" + n + "/stand.webp"; return { stand: f, walk: [f], sit: f, air: f, dizzy: f, climb: f, roll: [f] }; };
+  const PET_SKINS = [
+    { stand: SPR + "s0.webp", walk: [SPR + "s0.webp"], sit: SPR + "s9.webp", air: SPR + "s2.webp", dizzy: SPR + "s5.webp", climb: SPR + "s0.webp",
+      roll: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => SPR + "s" + i + ".webp") },
+    still("bee"), still("wizard"), still("berry"), still("sailor"), still("bunny"), still("dino"), still("noel"), still("tet"), still("ball"),
+  ];
+  const STAR_SRC = SPR + "dizzy_star.webp";
+  const petImgs = new Set([STAR_SRC]);
+  PET_SKINS.forEach((s) => [s.stand, s.sit, s.air, s.dizzy, ...s.walk, ...s.roll].forEach((src) => petImgs.add(src)));
+  const petsLoaded = Promise.all([...petImgs].map((src) => new Promise((r) => { const i = new Image(); i.onload = i.onerror = r; i.src = src; })));
+
+  const PG = 0.55, PET_SIZE = 100, FLOOR = 1066, N_PETS = 10;
+  const DROP_F0 = Math.round(1.0 * FPS), DROP_EVERY = 17; // homepage: one every 280 ms
+  const PHRASES = I.phrases[LANG], OUCH = LANG === "vi" ? "choáng quá…" : "ouch…";
+  const layer = $("#pet-layer");
+  // Elements pets land on (like [data-perch] on the homepage), once they are on screen.
+  const PERCHES = [
+    { id: "play", sel: "#btn-play", from: () => 1.25 + 0.9, inset: 30 },
+    { id: "ios", sel: "#btn-ios", from: () => 1.35 + 0.9, inset: 30 },
+    { id: "discord", sel: "#btn-discord", from: () => 1.45 + 0.9, inset: 30 },
+    { id: "phone", sel: "#phone", from: () => PHONE_IN[1], inset: 58 },
+    { id: "gift", sel: "#fc1", from: () => FC1_T + 0.6, inset: 22 },
+    { id: "code", sel: "#fc2", from: () => IMPACT_T + 1.7, inset: 22 },
+  ];
+  let BASE = null; // stage-space rects of the perches, measured once with transforms cleared
+  function measurePerches() {
+    const st = $("#stage").getBoundingClientRect(), s = st.width / W;
+    BASE = {};
+    for (const p of PERCHES) {
+      const el = $(p.sel), keep = [el.style.transform, el.style.filter];
+      el.style.transform = "none"; el.style.filter = "none";
+      const r = el.getBoundingClientRect();
+      [el.style.transform, el.style.filter] = keep;
+      BASE[p.id] = { left: (r.left - st.left) / s, right: (r.right - st.left) / s, top: (r.top - st.top) / s };
+    }
+  }
+  function perchRects(t) {
+    const out = [];
+    for (const p of PERCHES) {
+      if (t < p.from()) continue;
+      const b = BASE[p.id];
+      let dx = 0, dy = 0;
+      if (p.id === "phone") { const m = phoneMotion(t); dx = m.x; dy = m.y; }
+      else if (p.id === "gift") dy = cardFloat(t, 0.9, 0);
+      else if (p.id === "code") dy = cardFloat(t, 0.8, 2);
+      out.push({ id: p.id, left: b.left + dx + p.inset, right: b.right + dx - p.inset, top: b.top + dy });
+    }
+    return out;
+  }
+
+  let pets = [], fx = [], rects = [], simF = -1, prng = null;
+  const prand = (a, b) => a + prng() * (b - a);
+  const ppick = (arr) => arr[(prng() * arr.length) | 0];
+  const rectOf = (id) => rects.find((r) => r.id === id) || null;
+  /** Perch (or the floor) under x that a pet falling from yFrom to yTo passes. */
+  function landingFloor(x, yFrom, yTo) {
+    let best = null;
+    for (const r of rects) {
+      if (x < r.left || x > r.right || r.top < 40 || r.top > FLOOR - 10) continue;
+      if (yFrom <= r.top + 1 && yTo >= r.top && (!best || r.top < best.top)) best = { id: r.id, top: r.top };
+    }
+    if (yTo >= FLOOR && (!best || FLOOR < best.top)) best = { id: null, top: FLOOR };
+    return best;
+  }
+
+  class PagePet {
+    constructor(x, y, skin) {
+      this.skin = skin;
+      this.x = x; this.y = y; this.vx = 0; this.vy = 0;
+      this.dir = prng() < 0.5 ? -1 : 1;
+      this.state = "fall"; this.timer = 0;
+      this.support = null; this.localX = 0; // perch id, or null for the floor
+      this.t = prng() * 100;
+      this.rot = 0; this.side = 0; this.frame = skin.air; this.bodyT = "";
+      this.bub = null; this.hopAt = -1;
+      const el = (this.el = document.createElement("div"));
+      el.className = "pet air";
+      el.style.setProperty("--size", PET_SIZE + "px");
+      el.innerHTML = '<div class="body"><img alt="" /></div><span class="shadow"></span>' +
+        `<span class="stars"><img alt="" src="${STAR_SRC}"/><img alt="" src="${STAR_SRC}"/><img alt="" src="${STAR_SRC}"/></span>` +
+        '<span class="bubble"></span>';
+      this.body = el.querySelector(".body"); this.img = el.querySelector(".body img"); this.bubble = el.querySelector(".bubble");
+      layer.appendChild(el);
+    }
+    say(text, frames = 96) { this.bub = { text, f0: simF, f1: simF + frames }; }
+    emit(ch) { fx.push({ ch, x: this.x, y: this.y - PET_SIZE, dx: prand(-30, 30), f0: simF }); }
+    onSurface() { return this.state === "idle" || this.state === "walk" || this.state === "sit" || this.state === "roll"; }
+    jump(vx, vy) { this.state = "fall"; this.support = null; this.vx = vx; this.vy = vy; }
+    supportRect() { return this.support ? rectOf(this.support) : { left: 0, right: W, top: FLOOR }; }
+    land(floor) {
+      const impact = this.vy;
+      this.y = floor.top; this.vy = 0; this.support = floor.id;
+      if (floor.id) this.localX = this.x - rectOf(floor.id).left;
+      if (impact > 22) { this.state = "dizzy"; this.timer = 100; this.vx = 0; this.say(OUCH, 84); }
+      else { this.vx *= 0.3; this.choose(); }
+    }
+    choose() {
+      const r = prng();
+      if (r < 0.22) { this.state = "idle"; this.timer = prand(60, 160); }
+      else if (r < 0.34) { this.state = "sit"; this.timer = prand(140, 300); }
+      else if (r < 0.44) { this.state = "roll"; this.timer = prand(40, 90); this.dir = prng() < 0.5 ? -1 : 1; }
+      else if (r < 0.54 && this.tryJumpUp()) { /* jumped */ }
+      else { this.state = "walk"; this.timer = prand(120, 320); if (prng() < 0.4) this.dir *= -1; }
+    }
+    /** Hop onto a perch above that's within reach. */
+    tryJumpUp() {
+      const c = [];
+      for (const r of rects) {
+        if (r.id === this.support) continue;
+        const dy = this.y - r.top;
+        if (dy < 50 || dy > 280 || r.top < 60) continue;
+        const tx = clamp(this.x, r.left + 10, r.right - 10);
+        if (Math.abs(tx - this.x) > 260) continue;
+        c.push({ tx, dy });
+      }
+      if (!c.length) return false;
+      const k = ppick(c), vy0 = -Math.sqrt(2 * PG * (k.dy + 50)), T = -vy0 / PG + Math.sqrt((2 * 50) / PG);
+      this.dir = k.tx >= this.x ? 1 : -1;
+      this.jump((k.tx - this.x) / T, vy0);
+      return true;
+    }
+    step() {
+      this.t += 1;
+      const bodyT = [];
+      // the giant's landing in the phone reaches us: everybody jumps
+      if (simF === this.hopAt && (this.onSurface() || this.state === "dizzy")) {
+        this.jump(prand(-3, 3), this.support === "phone" ? -14 : -9 - prng() * 3);
+        this.emit(ppick(["💜", "✨", "💖", "⭐"]));
+      }
+      if (this.onSurface() || this.state === "dizzy") { // ride the perch
+        const sr = this.supportRect();
+        if (!sr) this.jump(0, 0);
+        else { this.y = sr.top; if (this.support) this.x = sr.left + this.localX; }
+      }
+      switch (this.state) {
+        case "idle":
+          this.frame = this.skin.stand;
+          bodyT.push(`scale(${1 + Math.sin(this.t * 0.08) * 0.015}, ${1 - Math.sin(this.t * 0.08) * 0.02})`);
+          break;
+        case "sit":
+          this.frame = this.skin.sit;
+          bodyT.push(`scale(1.04, ${0.94 + Math.sin(this.t * 0.05) * 0.02})`);
+          break;
+        case "walk":
+        case "roll": {
+          const rolling = this.state === "roll";
+          const v = (rolling ? 4.2 : 1.25) * this.dir;
+          this.x += v;
+          if (this.support) this.localX += v;
+          if (rolling) this.frame = this.skin.roll[((this.t * 0.55) | 0) % this.skin.roll.length];
+          else if (this.skin.walk.length > 1) {
+            this.frame = this.skin.walk[((this.t * 0.22) | 0) % this.skin.walk.length];
+            bodyT.push(`translateY(${-Math.abs(Math.sin(this.t * 0.32)) * 4}px)`);
+          } else {
+            this.frame = this.skin.stand;
+            const ph = this.t * 0.32;
+            bodyT.push(`translateY(${-Math.abs(Math.sin(ph)) * 6}px) rotate(${Math.sin(ph) * 6}deg)`);
+          }
+          const sr = this.supportRect(), half = PET_SIZE * 0.3;
+          if (sr && !this.support) { // floor: at a side, sometimes climb it, else turn
+            if (this.x < half || this.x > W - half) {
+              this.x = clamp(this.x, half, W - half);
+              if (!rolling && prng() < 0.55) {
+                this.state = "climb"; this.side = this.x < W / 2 ? -1 : 1;
+                this.x = this.side < 0 ? PET_SIZE * 0.42 : W - PET_SIZE * 0.42;
+                this.timer = prand(120, 420);
+              } else this.dir *= -1;
+            }
+          } else if (sr && (this.x < sr.left + 6 || this.x > sr.right - 6)) { // perch edge: hop off or turn
+            if (prng() < 0.45) this.jump(this.dir * 2.2, -4);
+            else { this.dir *= -1; this.x = clamp(this.x, sr.left + 7, sr.right - 7); this.localX = this.x - sr.left; }
+          }
+          break;
+        }
+        case "climb":
+          this.frame = this.skin.climb;
+          this.y -= 1.1;
+          bodyT.push(`rotate(${this.side * 90}deg) translateY(${-Math.abs(Math.sin(this.t * 0.3)) * 4}px)`);
+          if (--this.timer <= 0 || this.y < PET_SIZE + 70) { this.say(ppick(PHRASES), 54); this.jump(-this.side * prand(1.5, 4), -2); }
+          break;
+        case "dizzy":
+          this.frame = this.skin.dizzy;
+          bodyT.push(`rotate(${Math.sin(this.t * 0.25) * 8}deg)`);
+          break;
+        case "fall": {
+          this.frame = this.skin.air;
+          const prevY = this.y;
+          this.vy = Math.min(this.vy + PG, 40);
+          this.x += this.vx; this.y += this.vy;
+          const half = PET_SIZE * 0.4;
+          if (this.x < half) { this.x = half; this.vx = Math.abs(this.vx) * 0.55; }
+          if (this.x > W - half) { this.x = W - half; this.vx = -Math.abs(this.vx) * 0.55; }
+          if (this.y < PET_SIZE && this.vy < 0) { this.y = PET_SIZE; this.vy = Math.abs(this.vy) * 0.3; }
+          if (this.vx) this.dir = this.vx > 0 ? 1 : -1;
+          this.rot += this.vx * 0.8;
+          bodyT.push(`rotate(${this.rot}deg)`);
+          if (this.vy > 0) { const fl = landingFloor(this.x, prevY, this.y); if (fl) { this.rot = 0; this.land(fl); } }
+          break;
+        }
+      }
+      if (this.state !== "fall") this.rot *= 0.8;
+      if (this.onSurface() || this.state === "dizzy") { this.timer -= 1; if (this.timer <= 0) this.choose(); }
+      this.bodyT = bodyT.join(" ");
+    }
+    draw(f) {
+      const el = this.el, sz = PET_SIZE;
+      el.classList.toggle("air", this.state === "fall" || this.state === "climb");
+      el.classList.toggle("dizzy", this.state === "dizzy");
+      el.style.transform = `translate3d(${this.x - sz / 2}px, ${this.y - sz}px, 0)`;
+      if (this.img.getAttribute("src") !== this.frame) this.img.setAttribute("src", this.frame);
+      this.body.style.transform = `scaleX(${this.state === "climb" ? 1 : -this.dir}) ${this.bodyT}`;
+      const b = this.bub;
+      if (b && f >= b.f0 && f <= b.f1 + 15) {
+        if (this.bubble.textContent !== b.text) this.bubble.textContent = b.text;
+        const kIn = (f - b.f0) / 21, kOut = (f - b.f1) / 15;
+        this.bubble.style.opacity = f > b.f1 ? 1 - kOut : c01(kIn * 1.4);
+        this.bubble.style.scale = f > b.f1 ? 1 : 0.6 + 0.4 * easeOutBack(c01(kIn), 2.2);
+      } else this.bubble.style.opacity = 0;
+    }
+  }
+
+  let IMPACT_F = -1;
+  function resetPets() {
+    layer.textContent = "";
+    pets = []; fx = []; simF = -1;
+    prng = mulberry32(SEED * 7919 + 13);
+    IMPACT_F = Math.round(IMPACT_T * FPS);
+  }
+  function simStep() {
+    simF++;
+    rects = perchRects(simF / FPS);
+    if (simF === 0) { // like the homepage: the first pet is already standing on the floor
+      const p = new PagePet(W * 0.62, FLOOR, PET_SKINS[0]);
+      p.state = "idle"; p.timer = 90; p.frame = p.skin.stand;
+      pets.push(p);
+    }
+    const k = simF - DROP_F0;
+    if (k >= 0 && k % DROP_EVERY === 0 && k / DROP_EVERY < N_PETS - 1) { // the rest drop in, one by one
+      const i = k / DROP_EVERY + 1;
+      const p = new PagePet(((i + 0.45) / N_PETS) * W, -30 - (i % 3) * 36, PET_SKINS[i % PET_SKINS.length]);
+      p.vx = prand(-3, 3);
+      pets.push(p);
+    }
+    if (simF === IMPACT_F) for (const p of pets) p.hopAt = simF + Math.round(Math.abs(p.x - 1390) / 40); // wave out from the phone
+    for (const p of pets) p.step();
+    fx = fx.filter((e) => simF - e.f0 < 60);
+  }
+  function renderPets(f) {
+    if (!BASE) return;
+    if (f < simF) resetPets();
+    while (simF < f) simStep();
+    for (const p of pets) p.draw(f);
+    // floating hearts / sparkles
+    const spans = $$(".fx", layer);
+    fx.forEach((e, i) => {
+      let s = spans[i];
+      if (!s) { s = document.createElement("span"); s.className = "fx"; layer.appendChild(s); }
+      const k = (f - e.f0) / 60, q = easeOutCubic(k);
+      s.textContent = e.ch;
+      s.style.opacity = 1 - k;
+      s.style.transform = `translate(${e.x + e.dx * q}px, ${e.y - 70 * q}px) translate(-50%, 0) scale(${0.6 + 0.7 * q})`;
+    });
+    spans.slice(fx.length).forEach((s) => s.remove());
+  }
+
+  // ---- the scene in the phone (trailer 1, portrait) ----
+  const scene = $("#scene");
+  let T1 = null; // window.trailer inside the iframe
+  scene.src = `../trailer/index.html?layout=phone&hud=0&autoplay=0&dur=180&seed=${SEED}`;
+  const sceneReady = new Promise((res) => {
+    scene.addEventListener("load", () => {
+      const poll = () => (scene.contentWindow.trailer ? res(scene.contentWindow.trailer) : setTimeout(poll, 50));
+      poll();
+    });
+  });
+  const sceneFrame = (t) => Math.max(0, Math.round((t - SCENE_T0) * FPS));
+
+  // ---- render ----
+  let frame = 0;
+  function render(f) {
+    const t = f / FPS;
+    drawBackground(f);
+    for (const r of reveals) setReveal(r.el, (t - r.at) / 0.9);
+    renderRotator(t);
+    renderPhone(t);
+    popCard(fc1, t, FC1_T, 0.9, 0);
+    popCard(fc2, t, IMPACT_T + 1.1, 0.8, 2);
+    renderPets(f);
+    renderButtons(t);
+    syncCssAnimations(t);
+    if (T1) T1.seek(sceneFrame(t));
+  }
+
+  // ---- loop, controls ----
+  function fit() {
+    const s = Math.min(innerWidth / W, innerHeight / H);
+    const st = $("#stage");
+    st.style.transform = `translate(${(innerWidth - W * s) / 2}px, ${(innerHeight - H * s) / 2}px) scale(${s})`;
+  }
+  let playing = qs.get("autoplay") !== "0" && !qs.has("t");
+  let last = performance.now(), acc = 0;
+  const hud = $("#hud");
+  function updateHud() {
+    hud.innerHTML = `trailer 2 · scene seed <b>${SEED}</b> · ${(frame / FPS).toFixed(2)}s / ${DUR}s · ${LANG}` +
+      `<br>[Space] ${playing ? "pause" : "play"} · [R] restart · [←/→] frame · [H] hide`;
+  }
+  function tick(now) {
+    if (playing) {
+      acc += Math.min(now - last, 100);
+      while (acc >= 1000 / FPS) {
+        acc -= 1000 / FPS;
+        if (frame < FRAMES) frame++;
+        else if (LOOP) frame = 0;
+        else { playing = false; break; }
+      }
+    }
+    last = now;
+    render(frame);
+    updateHud();
+    requestAnimationFrame(tick);
+  }
+  addEventListener("keydown", (e) => {
+    if (e.code === "Space") { playing = !playing; last = performance.now(); e.preventDefault(); }
+    else if (e.key === "r" || e.key === "R") { frame = 0; playing = true; last = performance.now(); }
+    else if (e.key === "h" || e.key === "H") document.body.classList.toggle("nohud");
+    else if (e.key === "ArrowRight") { playing = false; frame = Math.min(FRAMES, frame + 1); }
+    else if (e.key === "ArrowLeft") { playing = false; frame = Math.max(0, frame - 1); }
+  });
+  addEventListener("resize", fit);
+
+  async function boot() {
+    fit();
+    buildBackground();
+    render(0);
+    const fonts = document.fonts ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 4000))]) : null;
+    const imgs = [...$$("img")].map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; })));
+    const t1 = await sceneReady;
+    await Promise.all([fonts, petsLoaded, ...imgs]);
+    // when does the giant hit the floor in this take? sync the page's shake and hops to it
+    for (let f = 240; f < 900; f++) { t1.seek(f); if (t1.giant() && t1.giant().state === "rest") { IMPACT_T = SCENE_T0 + f / FPS; break; } }
+    t1.seek(0);
+    T1 = t1;
+    measurePerches();
+    resetPets();
+    if (qs.has("t")) frame = clamp(Math.round(parseFloat(qs.get("t")) * FPS), 0, FRAMES);
+    window.trailer2 = {
+      fps: FPS, frames: FRAMES, duration: DUR, get impact() { return IMPACT_T; },
+      seek(f) { playing = false; frame = clamp(f | 0, 0, FRAMES); render(frame); },
+      play() { playing = true; last = performance.now(); },
+      pause() { playing = false; },
+      debug: { pets: () => pets.map((p) => ({ state: p.state, on: p.support, x: Math.round(p.x), y: Math.round(p.y) })), rects: () => rects, base: () => BASE },
+    };
+    last = performance.now();
+    requestAnimationFrame(tick);
+  }
+  boot();
+})();
+</script>
+</body>
+</html>
