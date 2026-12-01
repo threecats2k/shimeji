@@ -1480,8 +1480,11 @@
 
   // ---------- render ----------
   const prog = (f, t0, dur) => c01((f / FPS - t0) / dur);
+  // Layers trailer 2 can switch: fade the logo group (icon, title, ribbon, stars, glow) and hide the
+  // pets, giant and their effects (it takes them over on the phone's home screen). Defaults: all on.
+  const LAYERS = { logo: 1, pets: true };
   function render() {
-    const f = frame;
+    const f = frame, LA = LAYERS.logo;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalAlpha = 1;
     g.drawImage(bgCanvas, 0, 0);
@@ -1495,19 +1498,19 @@
     g.globalAlpha = 1;
 
     // camera shake (everything but the sky)
-    if (shakeAmp > 0) g.translate(Math.sin(f * 1.7) * shakeAmp, Math.cos(f * 2.3) * shakeAmp * 0.6);
+    if (shakeAmp > 0 && LAYERS.pets) g.translate(Math.sin(f * 1.7) * shakeAmp, Math.cos(f * 2.3) * shakeAmp * 0.6);
 
     const glowA = easeOutCubic(prog(f, 0.1, 0.8));
-    if (glowA > 0) {
+    if (glowA > 0 && LA > 0) {
       const gr = g.createRadialGradient(CX, GLOW.y, 0, CX, GLOW.y, GLOW.r);
-      gr.addColorStop(0, `rgba(255,255,255,${0.55 * glowA})`);
+      gr.addColorStop(0, `rgba(255,255,255,${0.55 * glowA * LA})`);
       gr.addColorStop(1, "rgba(255,255,255,0)");
       g.fillStyle = gr; g.fillRect(0, 0, W, H);
     }
 
     // icon pop
     const pi = prog(f, 0.15, 0.7);
-    if (pi > 0) {
+    if (pi > 0 && LA > 0) {
       const sc = easeOutBack(pi, 2.2);
       const cx = ICON_BOX.x + ICON_BOX.w / 2, cy = ICON_BOX.y + ICON_BOX.h / 2;
       // tremble + golden glow while the hamster gets ready to come out
@@ -1518,7 +1521,7 @@
         g.fillStyle = gl; g.fillRect(cx - ICON_BOX.w, cy - ICON_BOX.h, ICON_BOX.w * 2, ICON_BOX.h * 2);
       }
       g.save();
-      g.globalAlpha = c01(pi * 4);
+      g.globalAlpha = c01(pi * 4) * LA;
       g.translate(cx + Math.sin(f * 1.9) * 6 * tr, cy + iconElem.off + Math.cos(f * 2.7) * 3 * tr);
       g.scale(sc, sc); g.rotate((1 - c01(pi * 1.3)) * -0.25 + Math.sin(f * 1.3) * 0.03 * tr);
       g.drawImage(iconElem.canvas, -ICON_BOX.w / 2 - iconElem.pad, -ICON_BOX.h / 2 - iconElem.pad);
@@ -1527,9 +1530,9 @@
 
     // ribbon unfurl
     const pr = prog(f, 1.05, 0.6);
-    if (pr > 0) {
+    if (pr > 0 && LA > 0) {
       g.save();
-      g.globalAlpha = c01(pr * 3);
+      g.globalAlpha = c01(pr * 3) * LA;
       g.translate(RB.cx, RB.cy + ribbonElem.off);
       g.scale(Math.max(0.001, easeOutBack(pr, 1.6)), 1);
       g.translate(-RB.cx, -RB.cy);
@@ -1540,10 +1543,10 @@
     // title letters drop in
     for (const L of letters) {
       const p = prog(f, 0.5 + L.index * 0.08, 0.55);
-      if (p <= 0) continue;
+      if (p <= 0 || LA <= 0) continue;
       const e = easeOutBack(p, 2.6);
       g.save();
-      g.globalAlpha = c01(p * 3);
+      g.globalAlpha = c01(p * 3) * LA;
       g.translate(L.cx, TITLE_BASE + L.off - (1 - e) * 140);
       const s = 0.4 + 0.6 * e;
       g.scale(s, s);
@@ -1552,16 +1555,18 @@
     }
 
     const ps = prog(f, 1.45, 0.45);
-    if (ps > 0) {
+    if (ps > 0 && LA > 0) {
       const base = easeOutBack(ps, 3) * (1 + Math.sin(f * 0.07) * 0.08);
+      g.globalAlpha = LA;
       drawGoldStar(g, RB.cx - RB.hw - 78, RB.cy - 16, 24 * base);
       drawGoldStar(g, RB.cx + RB.hw + 78, RB.cy - 16, 24 * base);
+      g.globalAlpha = 1;
     }
 
     g.drawImage(cloudCanvas, 0, 0);
 
     // shockwave rings on the floor
-    for (const r of rings) {
+    for (const r of LAYERS.pets ? rings : []) {
       const life = r.big ? 44 : 26, k = r.t / life;
       const rad = (r.big ? 60 : 40) + easeOutCubic(k) * (r.big ? Math.min(1100, W * 0.62) : Math.min(380, W * 0.24));
       g.save();
@@ -1573,10 +1578,9 @@
       g.restore();
     }
 
-    giant.draw(g);
-    for (const p of pets) p.draw(g);
+    if (LAYERS.pets) { giant.draw(g); for (const p of pets) p.draw(g); }
 
-    for (const pt of particles) {
+    for (const pt of LAYERS.pets ? particles : []) {
       const a = 1 - pt.life / pt.max;
       if (pt.kind === "puff") {
         g.fillStyle = `rgba(255,255,255,${0.85 * a})`;
@@ -1586,8 +1590,7 @@
         g.fillText(pt.ch, pt.x, pt.y); g.globalAlpha = 1;
       }
     }
-    for (const p of pets) p.drawBubble(g);
-    giant.drawBubble(g);
+    if (LAYERS.pets) { for (const p of pets) p.drawBubble(g); giant.drawBubble(g); }
 
     if (maskOverlay) g.drawImage(maskOverlay, 0, 0);
   }
@@ -1706,10 +1709,11 @@
         k.putImageData(id, 0, 0);
         maskOverlay = c;
       },
-      giant() { return giant && { state: giant.state, act: giant.act, x: Math.round(giant.x), y: Math.round(giant.y) }; },
+      giant() { return giant && { state: giant.state, act: giant.act, x: Math.round(giant.x), y: Math.round(giant.y), dir: giant.dir }; },
       pets() { return pets.map((p) => ({ skin: p.skin.name, state: p.state, act: p.act, on: elems[p.support] ? elems[p.support].name : "-", x: Math.round(p.x), y: Math.round(p.y), climb: p.pl.climb })); },
       plans() { return pets.map((p) => ({ skin: p.skin.name, goal: p.pl.goal.kind + (p.pl.goal.face ? (p.pl.goal.face > 0 ? ":L" : ":R") : ":top"), x: Math.round(p.pl.res.x), y: Math.round(p.pl.res.y) })); },
       spots() { return SPOT_GROUPS.map((gp) => ({ on: elems[gp[0].id].name, n: gp.length })); },
+      layers(o) { Object.assign(LAYERS, o); render(); },
       debug: { solid, clearAt, elems, letters, RB, raw: () => pets, spotGroups: () => SPOT_GROUPS, simulateFrom },
     };
     const startFrame = parseInt(qs.get("frame"), 10);

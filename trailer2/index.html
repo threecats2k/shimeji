@@ -35,28 +35,34 @@
   .copy .btn-ghost { font-size: 24px; background: rgba(255, 255, 255, 0.7); }
   .copy .btn-primary::after { animation: shine 3.6s var(--ease) infinite; }
 
-  /* phone */
+  /* phone: an iPhone (titanium rim, black bezel, Dynamic Island, side buttons) */
   .visual { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
   .phone2 {
-    position: absolute; left: 1174px; top: 128px; width: 433px; height: 880px; border-radius: 70px; padding: 17px;
-    background: linear-gradient(145deg, #2a1840, #120a1d);
-    box-shadow: 0 70px 120px -40px rgba(60, 15, 110, 0.65), 0 0 0 3px #3b2357 inset;
+    position: absolute; left: 1174px; top: 128px; width: 433px; height: 880px; border-radius: 74px; padding: 5px;
+    background: linear-gradient(150deg, #f3f3f5 0%, #b9b9bf 16%, #e7e7eb 34%, #8f8f95 58%, #d6d6da 78%, #a2a2a8 100%);
+    box-shadow: 0 70px 120px -40px rgba(60, 15, 110, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.7), inset 0 0 0 3px rgba(80, 80, 88, 0.35);
     transform-origin: 50% 60%; will-change: transform;
   }
-  .screen { position: relative; width: 100%; height: 100%; border-radius: 54px; overflow: hidden; background: #efe2fb; transform: translateZ(0); }
+  .bezel { width: 100%; height: 100%; padding: 12px; border-radius: 69px; background: #050507; box-shadow: inset 0 0 0 2px #1c1c21; }
+  .side-btn { position: absolute; width: 6px; border-radius: 3px; background: linear-gradient(90deg, #8a8a90, #e4e4e8 50%, #9a9aa0); }
+  .sb-action { left: -5px; top: 172px; height: 34px; }
+  .sb-volup { left: -5px; top: 232px; height: 64px; }
+  .sb-voldn { left: -5px; top: 310px; height: 64px; }
+  .sb-power { right: -5px; top: 262px; height: 100px; }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 57px; overflow: hidden; background: #efe2fb; transform: translateZ(0); }
   .screen iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
-  .notch2 { position: absolute; top: 14px; left: 50%; translate: -50% 0; width: 132px; height: 38px; border-radius: 20px; background: #000; z-index: 3; }
-  .sb { position: absolute; top: 20px; left: 40px; right: 30px; display: flex; justify-content: space-between; align-items: center; z-index: 2;
-        font-weight: 700; font-size: 20px; color: #fff; text-shadow: 0 1px 8px rgba(80, 20, 140, 0.45); }
-  .sb .battery-emoji { gap: 6px; }
-  .sb .battery-emoji img { width: 26px; height: 26px; }
-  .sb .batt { width: 32px; height: 16px; border-width: 2px; border-radius: 5px; }
-  .sb .batt::after { right: -6px; top: 3px; width: 3px; height: 6px; }
-  .sb .battery-emoji em { font-size: 16px; }
-  .dock2 { position: absolute; left: 20px; right: 20px; bottom: 20px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; padding: 17px;
-           border-radius: 38px; background: rgba(255, 255, 255, 0.4); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); z-index: 2; }
-  .dock2 i { aspect-ratio: 1; display: grid; place-items: center; font-style: normal; font-size: 34px; border-radius: 22px;
-             background: rgba(255, 255, 255, 0.88); box-shadow: 0 8px 18px -10px rgba(60, 15, 110, 0.5); }
+  .island { position: absolute; top: 12px; left: 50%; translate: -50% 0; width: 124px; height: 36px; border-radius: 18px; background: #000; z-index: 5; }
+  .ios { font-family: -apple-system, "SF Pro Text", "SF Pro Display", "Helvetica Neue", system-ui, sans-serif; }
+  .sb { position: absolute; top: 0; left: 0; right: 0; height: 60px; display: flex; justify-content: space-between; align-items: center;
+        padding: 0 34px 0 46px; z-index: 4; color: #111; }
+  .sb .time { font-weight: 600; font-size: 21px; letter-spacing: -0.01em; }
+  .sb .icons { display: flex; align-items: center; gap: 7px; }
+  .sb svg { display: block; fill: #111; }
+  .dock2 { position: absolute; left: 14px; right: 14px; bottom: 14px; height: 104px; display: grid; grid-template-columns: repeat(4, 1fr);
+           justify-items: center; align-items: center; padding: 0 12px; border-radius: 40px; z-index: 2;
+           background: rgba(255, 255, 255, 0.32); backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6); }
+  .ic { width: 64px; height: 64px; border-radius: 15px; overflow: hidden; box-shadow: 0 4px 10px -4px rgba(40, 20, 70, 0.35); }
+  .ic svg { display: block; width: 100%; height: 100%; }
 
   .visual .float-card { z-index: 4; padding: 18px 24px; gap: 16px; border-radius: 26px; transform-origin: 50% 50%; }
   .visual .float-card .emoji { width: 60px; height: 60px; border-radius: 17px; font-size: 32px; }
@@ -77,6 +83,24 @@
   #stage .pet .stars img:nth-child(3) { transform: translate(-15px, -11px); }
   #stage .fx { position: absolute; left: 0; top: 0; font-size: 30px; line-height: 1; pointer-events: none; }
 
+  /* camera: everything but the sky moves with it */
+  #cam { position: absolute; inset: 0; transform-origin: 0 0; }
+  #bg { transform-origin: 1390px 568px; }
+
+  /* home screen: iOS app icons take the place of the logo group; the sky, clouds and pets stay */
+  .home { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+  .pages { position: absolute; inset: 0; width: 200%; display: flex; will-change: transform; }
+  .page { position: relative; width: 50%; height: 100%; }
+  .hgrid { position: absolute; left: 22px; right: 22px; top: 72px; display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 20px; justify-items: center; }
+  .app { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 84px; will-change: transform, opacity; }
+  .app span { font-size: 12.5px; font-weight: 500; color: #fff; letter-spacing: -0.01em; white-space: nowrap; text-shadow: 0 1px 3px rgba(40, 10, 70, 0.55); }
+  .dots { position: absolute; left: 0; right: 0; bottom: 128px; display: flex; justify-content: center; gap: 9px; }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(40, 20, 70, 0.25); }
+  .dots i.on { background: rgba(40, 20, 70, 0.7); }
+  #homeCv { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+  #handCv { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 7; pointer-events: none; }
+  #homeCv { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+
   #hud { position: fixed; left: 12px; bottom: 12px; font: 12px/1.5 ui-monospace, Menlo, monospace; color: #fff;
          background: rgba(0, 0, 0, 0.6); padding: 8px 12px; border-radius: 10px; user-select: none; z-index: 9; }
   #hud b { color: #ffd76a; font-weight: 600; }
@@ -87,6 +111,7 @@
 <div id="stage">
   <canvas id="bg" width="1920" height="1080"></canvas>
 
+  <div id="cam">
   <section class="copy">
     <span class="pill rv" data-at="0.45"><span class="dot"></span><span data-i18n="hero.pill">Free on Android &amp; iOS · 470+ characters</span></span>
     <h1>
@@ -115,14 +140,29 @@
 
   <div class="visual">
     <div class="phone2" id="phone">
-      <div class="screen">
+      <i class="side-btn sb-action"></i><i class="side-btn sb-volup"></i><i class="side-btn sb-voldn"></i><i class="side-btn sb-power"></i>
+      <div class="bezel">
+      <div class="screen ios">
         <iframe id="scene" title="Mooshi scene" scrolling="no"></iframe>
-        <div class="notch2"></div>
-        <div class="sb">
-          <span>9:41</span>
-          <span class="battery-emoji"><img src="../assets/sprites/s0.webp" alt="" /><i class="batt"><i></i></i><em>87%</em></span>
+        <div class="home" id="home">
+          <div class="pages" id="pages">
+            <div class="page"><div class="hgrid" id="grid1"></div></div>
+            <div class="page"><div class="hgrid" id="grid2"></div></div>
+          </div>
+          <div class="dots" id="dots"><i class="on"></i><i></i></div>
         </div>
-        <div class="dock2"><i>📞</i><i>✉️</i><i>🌐</i><i>⚙️</i></div>
+        <canvas id="homeCv" width="720" height="1530"></canvas>
+        <div class="island"></div>
+        <div class="sb">
+          <span class="time">9:41</span>
+          <span class="icons">
+            <svg width="20" height="13" viewBox="0 0 20 13"><rect x="0" y="9" width="3.6" height="4" rx="1"/><rect x="5.4" y="6.5" width="3.6" height="6.5" rx="1"/><rect x="10.8" y="3.5" width="3.6" height="9.5" rx="1"/><rect x="16.2" y="0" width="3.6" height="13" rx="1"/></svg>
+            <svg width="18" height="13" viewBox="0 0 18 13"><path d="M9 2.6c2.6 0 5 1 6.8 2.7l1.3-1.4A11.4 11.4 0 0 0 9 .6 11.4 11.4 0 0 0 .9 3.9l1.3 1.4A9.4 9.4 0 0 1 9 2.6zm0 3.9c1.6 0 3 .6 4.1 1.6l1.4-1.4A7.7 7.7 0 0 0 9 4.5a7.7 7.7 0 0 0-5.5 2.2l1.4 1.4C6 7.1 7.4 6.5 9 6.5zm0 3.8c.6 0 1.2.2 1.6.6L9 12.6l-1.6-1.7c.4-.4 1-.6 1.6-.6z"/></svg>
+            <svg width="29" height="13" viewBox="0 0 29 13"><rect x="0.5" y="0.5" width="24" height="12" rx="3.8" fill="none" stroke="#111" stroke-opacity="0.4"/><rect x="2" y="2" width="19" height="9" rx="2.4"/><path d="M26 4.3v4.4c.9-.3 1.5-1.2 1.5-2.2s-.6-1.9-1.5-2.2z" fill-opacity="0.45"/></svg>
+          </span>
+        </div>
+        <div class="dock2" id="dock"></div>
+      </div>
       </div>
     </div>
     <div class="float-card card-gift" id="fc1"><span class="emoji">🎁</span><div><b data-i18n="fc.gift">Daily gift</b><small data-i18n="fc.giftsub">A new pet every day</small></div></div>
@@ -130,20 +170,28 @@
   </div>
 
   <div id="pet-layer"></div>
+  <canvas id="handCv" width="1920" height="1080"></canvas>
+  </div>
 </div>
 <div id="hud"></div>
 
 <script src="../i18n.js"></script>
+<script src="../trailer/giant.js"></script>
 <script>
 /*
  * Mooshi trailer 2: the landing-page hero as a 1920×1080 video scene, with trailer 1 (portrait
  * layout, ../trailer/?layout=phone) playing inside the iPhone.
  *
+ * Story: hero copy + pets dropping in (homepage) → 3s the camera pushes in on the phone and the copy
+ * fades → the giant pops out of the icon in the phone → the logo scene fades into a home screen,
+ * the same pets and the giant drop onto it → swipe to page 2 and back (pets stay put) → a finger
+ * picks up the giant, it kicks and is dropped → then another pet.
+ *
  * One clock drives everything: render(t) sets every element from the time alone, and the scene in
  * the phone is seeked to the matching frame. So playback, scrubbing and frame-by-frame recording
  * (record.mjs) all show exactly the same picture.
  *
- * URL params: ?seed=1 (scene in the phone)  ?dur=16 (seconds)  ?lang=vi  ?t=4.5 (start there, paused)
+ * URL params: ?seed=1 (scene in the phone)  ?dur=22 (seconds)  ?lang=vi  ?t=4.5 (start there, paused)
  *             ?hud=0  ?autoplay=0  ?loop=1
  * Keys: Space play/pause · R restart · ←/→ step a frame · H HUD
  */
@@ -151,7 +199,7 @@
   "use strict";
   const qs = new URLSearchParams(location.search);
   const W = 1920, H = 1080, FPS = 60;
-  const DUR = Math.max(6, Math.min(120, parseFloat(qs.get("dur")) || 16));
+  const DUR = Math.max(6, Math.min(120, parseFloat(qs.get("dur")) || 20));
   const FRAMES = Math.round(DUR * FPS);
   const SEED = parseInt(qs.get("seed"), 10) || 1;
   const LANG = qs.get("lang") === "vi" ? "vi" : "en";
@@ -162,9 +210,21 @@
   const SCENE_T0 = 0.5;          // trailer 1 starts playing in the phone
   const PHONE_IN = [0.1, 1.1];   // phone rises in
   const ROT_T0 = 3.2, ROT_EVERY = 2.4; // headline word changes
-  const FC1_T = 4.2;             // "Daily gift" card pops
+  const FC1_T = 1.8;             // "Daily gift" card pops
   let IMPACT_T = 8.3;            // the giant lands in the phone (measured from the scene on load)
-  const END_PULSE = DUR - 3;     // Google Play button pulses at the end
+  const CAM = [3.0, 4.2], CAM_ZOOM = 1.12; // the camera pushes in on the phone
+  const TEXT_FADE = [3.0, 3.8];           // the copy, cards and page pets fade away
+  const HOME_FADE = 0.8;                  // logo scene → home screen crossfade
+  const WARP = [3.0, 5.0], WARP_RATE = 2.2; // the scene in the phone runs fast while the camera moves in: the giant is out by 5s
+  let T_HOME = 8.0, T_SWIPE = 10.2, T_GRAB1 = 12.5, T_GRAB2 = 15.8;
+  function setTimes() {
+    T_HOME = 8.0;                          // the logo group in the phone gives way to app icons
+    T_SWIPE = T_HOME + HOME_FADE + 1.4;    // swipe to page 2 and back
+    T_GRAB1 = T_SWIPE + 2.3;               // a finger picks up the giant
+    T_GRAB2 = T_GRAB1 + 3.3;               // then another pet
+    F_HOME = Math.round(T_HOME * FPS); F_DROP = F_HOME + Math.round(0.35 * FPS);
+    F_G1 = Math.round(T_GRAB1 * FPS); F_G2 = Math.round(T_GRAB2 * FPS);
+  }
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const c01 = (v) => clamp(v, 0, 1);
@@ -298,7 +358,7 @@
   }
 
   // ---- phone, cards, buttons ----
-  const phone = $("#phone"), fc1 = $("#fc1"), fc2 = $("#fc2"), btnPlay = $("#btn-play");
+  const phone = $("#phone"), fc1 = $("#fc1"), fc2 = $("#fc2");
   function shakeAt(t) {
     const k = t - IMPACT_T;
     if (k < 0 || k > 0.7) return [0, 0];
@@ -311,48 +371,252 @@
     const [sx, sy] = shakeAt(t);
     return { p, e, x: sx, y: (1 - e) * 160 + Math.sin(t * 1.1) * 8 + sy };
   }
-  function renderPhone(t) {
-    const m = phoneMotion(t);
+  function renderPhone(t, f = 0) {
+    const m = phoneMotion(t), hs = homeW.shake * 0.55; // thuds on the home screen shake the phone too
     phone.style.opacity = c01(m.p * 3);
     // tilted while it swings in, then flat so pets can stand on its top edge
-    phone.style.transform = `perspective(1800px) translate(${m.x}px, ${m.y}px) ` +
+    phone.style.transform = `perspective(1800px) translate(${m.x + Math.sin(f * 1.7) * hs}px, ${m.y + Math.cos(f * 2.3) * hs * 0.6}px) ` +
       `rotateY(${-(1 - m.e) * 24}deg) rotateX(${(1 - m.e) * 8}deg) rotateZ(${(1 - m.e) * 4}deg)`;
   }
   const cardFloat = (t, float, phase) => Math.sin(t * float + phase) * 12;
-  function popCard(el, t, at, float, phase) {
+  function popCard(el, t, at, float, phase, mult = 1) {
     const k = c01((t - at) / 0.6), e = easeOutBack(k, 2.4);
-    el.style.opacity = c01(k * 3);
+    el.style.opacity = c01(k * 3) * mult;
     el.style.transform = `translateY(${cardFloat(t, float, phase)}px) scale(${0.4 + 0.6 * e})`;
-  }
-  function renderButtons(t) {
-    const k = t - END_PULSE;
-    const s = k > 0 ? 1 + 0.05 * Math.pow(Math.sin(k * Math.PI * 1.25), 2) : 1;
-    if (t >= 1.25 + 0.9) btnPlay.style.transform = s === 1 ? "" : `scale(${s})`;
-    btnPlay.style.boxShadow = k > 0 ? `0 18px 44px -14px rgba(139, 52, 214, ${0.35 + 0.4 * (s - 1) * 20})` : "";
   }
   /** CSS animations left on the page (button shine, dizzy stars): pin them to the clock too. */
   function syncCssAnimations(t) {
     for (const a of document.getAnimations()) { a.pause(); a.currentTime = t * 1000; }
   }
 
-  // ---- page pets: the homepage shimeji (../shimeji.js) replayed on the clock ----
-  // Same skins, drop-in, perches, walking, sitting, rolling, side climbing, hops onto perches and
-  // dizzy hard landings, but with a seeded RNG and one step per frame, so a frame always looks the same.
+  // ---- shimeji engine: the homepage's shimeji.js, one step per frame with a seeded RNG ----
+  // It runs two worlds: the page around the phone (DOM pets, exactly like the homepage) and the
+  // phone's home screen after the logo scene fades (canvas, picking up trailer 1's pets and giant).
   const SPR = "../assets/sprites/";
-  const still = (n) => { const f = SPR + "skins/" + n + "/stand.webp"; return { stand: f, walk: [f], sit: f, air: f, dizzy: f, climb: f, roll: [f] }; };
-  const PET_SKINS = [
-    { stand: SPR + "s0.webp", walk: [SPR + "s0.webp"], sit: SPR + "s9.webp", air: SPR + "s2.webp", dizzy: SPR + "s5.webp", climb: SPR + "s0.webp",
-      roll: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => SPR + "s" + i + ".webp") },
+  const IMG = new Map();
+  function img(src) { if (!IMG.has(src)) { const i = new Image(); i.src = src; IMG.set(src, i); } return IMG.get(src); }
+  const still = (n) => { const f = SPR + "skins/" + n + "/stand.webp"; return { name: n, full: false, stand: f, walk: [f], sit: f, air: f, dizzy: f, climb: f, roll: [f] }; };
+  const poses = (n) => {
+    const L = (k) => SPR + "skins/" + n + "/" + k + ".webp";
+    return { name: n, full: true, climbSprite: true, stand: L("stand"), walk: [L("stand"), L("w1"), L("stand"), L("w2")],
+      sit: L("sit"), air: L("air"), dizzy: L("dizzy"), climb: L("climb"), roll: [L("t1"), L("air"), L("t2"), L("t3")] };
+  };
+  const FULL_SKINS = ["mooshi", "fox", "raccoon", "corgi", "husky", "tabby", "pom", "cat", "fold"];
+  const STILL_SKINS = ["noel", "bee", "dino", "wizard", "berry", "bunny", "sailor", "tet", "ball"];
+  const skinByName = (n) => (FULL_SKINS.includes(n) ? poses(n) : still(n));
+  const PET_SKINS = [ // the homepage's order (shimeji.js)
+    { name: "hamster", full: true, stand: SPR + "s0.webp", walk: [SPR + "s0.webp"], sit: SPR + "s9.webp", air: SPR + "s2.webp", dizzy: SPR + "s5.webp",
+      climb: SPR + "s0.webp", roll: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => SPR + "s" + i + ".webp") },
     still("bee"), still("wizard"), still("berry"), still("sailor"), still("bunny"), still("dino"), still("noel"), still("tet"), still("ball"),
   ];
   const STAR_SRC = SPR + "dizzy_star.webp";
-  const petImgs = new Set([STAR_SRC]);
-  PET_SKINS.forEach((s) => [s.stand, s.sit, s.air, s.dizzy, ...s.walk, ...s.roll].forEach((src) => petImgs.add(src)));
-  const petsLoaded = Promise.all([...petImgs].map((src) => new Promise((r) => { const i = new Image(); i.onload = i.onerror = r; i.src = src; })));
+  const petSrcs = new Set([STAR_SRC]);
+  [...PET_SKINS, ...FULL_SKINS.map(poses), ...STILL_SKINS.map(still)]
+    .forEach((s) => [s.stand, s.sit, s.air, s.dizzy, s.climb, ...s.walk, ...s.roll].forEach((src) => petSrcs.add(src)));
+  const petsLoaded = Promise.all([...petSrcs].map((src) => new Promise((r) => {
+    const i = img(src);
+    if (i.complete) r(); else { i.addEventListener("load", r); i.addEventListener("error", r); }
+  })));
+  const PHRASES = I.phrases[LANG], OUCH = LANG === "vi" ? "choáng quá…" : "ouch…", HELD = LANG === "vi" ? "thả tớ xuống!" : "put me down!";
+  const easeInOutCubic = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 
-  const PG = 0.55, PET_SIZE = 100, FLOOR = 1066, N_PETS = 10;
-  const DROP_F0 = Math.round(1.0 * FPS), DROP_EVERY = 17; // homepage: one every 280 ms
-  const PHRASES = I.phrases[LANG], OUCH = LANG === "vi" ? "choáng quá…" : "ouch…";
+  class Pet {
+    constructor(w, x, y, skin) {
+      this.w = w; this.skin = skin;
+      this.x = x; this.y = y; this.vx = 0; this.vy = 0;
+      this.dir = w.rng() < 0.5 ? -1 : 1;
+      this.state = "fall"; this.timer = 0;
+      this.support = null; this.localX = 0; // perch id, or null for the floor
+      this.t = w.rng() * 100;
+      this.rot = 0; this.side = 0; this.frame = skin.air;
+      this.pose = { dy: 0, rot: 0, sx: 1, sy: 1 };
+      this.bub = null; this.hopAt = -1; this.hold = null;
+    }
+    rand(a, b) { return a + this.w.rng() * (b - a); }
+    pick(arr) { return arr[(this.w.rng() * arr.length) | 0]; }
+    say(text, frames = 96) { this.bub = { text, f0: this.w.f, f1: this.w.f + frames }; }
+    emit(ch) { this.w.fx.push({ ch, x: this.x, y: this.y - this.w.size, dx: this.rand(-0.3, 0.3) * this.w.size, f0: this.w.f }); }
+    onSurface() { const s = this.state; return s === "idle" || s === "walk" || s === "sit" || s === "roll"; }
+    jump(vx, vy) { this.state = "fall"; this.support = null; this.vx = vx; this.vy = vy; }
+    rect(id) { return this.w.rects.find((r) => r.id === id) || null; }
+    supportRect() { return this.support ? this.rect(this.support) : { left: 0, right: this.w.W, top: this.w.floorAt(this.x) }; }
+    /** Perch (or the floor) under x that a pet falling from yFrom to yTo passes. */
+    landingFloor(x, yFrom, yTo) {
+      const w = this.w;
+      let best = null;
+      for (const r of w.rects) {
+        if (x < r.left || x > r.right || r.top < 40 || r.top > w.floorAt(x) - 10) continue;
+        if (yFrom <= r.top + 1 && yTo >= r.top && (!best || r.top < best.top)) best = { id: r.id, top: r.top };
+      }
+      const fy = w.floorAt(x);
+      if (yTo >= fy && (!best || fy < best.top)) best = { id: null, top: fy };
+      return best;
+    }
+    land(floor) {
+      const impact = this.vy;
+      this.y = floor.top; this.vy = 0; this.support = floor.id;
+      if (floor.id) this.localX = this.x - this.rect(floor.id).left;
+      if (impact > 22) { this.state = "dizzy"; this.timer = 100; this.vx = 0; this.say(OUCH, 84); }
+      else { this.vx *= 0.3; this.choose(); }
+    }
+    choose() {
+      const r = this.w.rng();
+      if (r < 0.22) { this.state = "idle"; this.timer = this.rand(60, 160); }
+      else if (r < 0.34) { this.state = "sit"; this.timer = this.rand(140, 300); }
+      else if (r < 0.44) { this.state = "roll"; this.timer = this.rand(40, 90); this.dir = this.w.rng() < 0.5 ? -1 : 1; }
+      else if (r < 0.54 && this.tryJumpUp()) { /* jumped */ }
+      else { this.state = "walk"; this.timer = this.rand(120, 320); if (this.w.rng() < 0.4) this.dir *= -1; }
+    }
+    /** Hop onto a perch above that's within reach. */
+    tryJumpUp() {
+      const c = [], G = this.w.G;
+      for (const r of this.w.rects) {
+        if (r.id === this.support) continue;
+        const dy = this.y - r.top;
+        if (dy < 50 || dy > 280 || r.top < 60) continue;
+        const tx = clamp(this.x, r.left + 10, r.right - 10);
+        if (Math.abs(tx - this.x) > 260) continue;
+        c.push({ tx, dy });
+      }
+      if (!c.length) return false;
+      const k = this.pick(c), vy0 = -Math.sqrt(2 * G * (k.dy + 50)), T = -vy0 / G + Math.sqrt((2 * 50) / G);
+      this.dir = k.tx >= this.x ? 1 : -1;
+      this.jump((k.tx - this.x) / T, vy0);
+      return true;
+    }
+    /** Picked up by a finger at the top of the head and carried to (tx, ty). */
+    grab(tx, ty) {
+      const py = this.y - this.w.size * 0.92;
+      this.state = "held"; this.support = null; this.vx = this.vy = 0;
+      this.hold = { x0: this.x, y0: py, tx, ty, f0: this.w.f, px: this.x, py, swing: 0 };
+      this.say(HELD, 120);
+    }
+    release() {
+      const h = this.hold;
+      this.hold = null;
+      this.x = h.px; this.y = h.py + this.w.size * 0.92; this.rot = h.swing;
+      this.jump(0, 0);
+    }
+    step() {
+      const w = this.w, S = w.size;
+      this.t += 1;
+      let dy = 0, rot = 0, sx = 1, sy = 1;
+      // the giant's landing in the phone reaches us: everybody jumps
+      if (w.f === this.hopAt && (this.onSurface() || this.state === "dizzy")) {
+        this.jump(this.rand(-3, 3), this.support === "phone" ? -14 : -9 - w.rng() * 3);
+        this.emit(this.pick(["💜", "✨", "💖", "⭐"]));
+      }
+      if (this.onSurface() || this.state === "dizzy") { // ride the perch
+        const sr = this.supportRect();
+        if (!sr) this.jump(0, 0);
+        else { this.y = sr.top; if (this.support) this.x = sr.left + this.localX; }
+      }
+      switch (this.state) {
+        case "frozen": // waiting while the logo scene fades out from under it
+          this.pose = this.snapPose;
+          return;
+        case "idle":
+          this.frame = this.skin.stand;
+          sx = 1 + Math.sin(this.t * 0.08) * 0.015; sy = 1 - Math.sin(this.t * 0.08) * 0.02;
+          break;
+        case "sit":
+          this.frame = this.skin.sit;
+          sx = 1.04; sy = 0.94 + Math.sin(this.t * 0.05) * 0.02;
+          break;
+        case "walk":
+        case "roll": {
+          const rolling = this.state === "roll";
+          const v = (rolling ? w.roll : w.walk) * this.dir;
+          this.x += v;
+          if (this.support) this.localX += v;
+          if (rolling) this.frame = this.skin.roll[((this.t * 0.55) | 0) % this.skin.roll.length];
+          else if (this.skin.walk.length > 1) {
+            this.frame = this.skin.walk[((this.t * 0.22) | 0) % this.skin.walk.length];
+            dy = -Math.abs(Math.sin(this.t * 0.32)) * 4;
+          } else {
+            this.frame = this.skin.stand;
+            const ph = this.t * 0.32;
+            dy = -Math.abs(Math.sin(ph)) * 6; rot = Math.sin(ph) * 6;
+          }
+          const sr = this.supportRect(), half = S * 0.3;
+          if (sr && !this.support) { // floor: at a side, sometimes climb it, else turn
+            if (this.x < half || this.x > w.W - half) {
+              this.x = clamp(this.x, half, w.W - half);
+              if (!rolling && w.rng() < 0.55) {
+                this.state = "climb"; this.side = this.x < w.W / 2 ? -1 : 1;
+                const cx = S * (this.skin.climbSprite ? 0.27 : 0.42);
+                this.x = this.side < 0 ? cx : w.W - cx;
+                this.timer = this.rand(120, 420);
+              } else this.dir *= -1;
+            }
+          } else if (sr && (this.x < sr.left + 6 || this.x > sr.right - 6)) { // perch edge: hop off or turn
+            if (w.rng() < 0.45) this.jump(this.dir * 2.2, -4);
+            else { this.dir *= -1; this.x = clamp(this.x, sr.left + 7, sr.right - 7); this.localX = this.x - sr.left; }
+          }
+          break;
+        }
+        case "climb":
+          this.y -= w.climb;
+          if (this.skin.climbSprite) { this.frame = this.skin.climb; dy = -Math.abs(Math.sin(this.t * 0.25)) * 4; rot = Math.sin(this.t * 0.25) * 5 * this.side; }
+          else { this.frame = this.skin.stand; rot = this.side * 90; dy = -Math.abs(Math.sin(this.t * 0.3)) * 4; }
+          if (--this.timer <= 0 || this.y < w.top + S + 70) { this.say(this.pick(PHRASES), 54); this.jump(-this.side * this.rand(1.5, 4), -2); }
+          break;
+        case "dizzy":
+          this.frame = this.skin.dizzy;
+          rot = Math.sin(this.t * 0.25) * 8;
+          break;
+        case "down": // knocked flat by the giant (picked up from trailer 1), then gets up
+          this.frame = this.skin.dizzy; rot = this.downSide * 90; dy = S * 0.16;
+          if (--this.timer <= 0) { this.state = "getup"; this.timer = 18; }
+          break;
+        case "getup": {
+          const k = this.timer / 18;
+          this.frame = this.skin.dizzy; rot = this.downSide * 90 * k; dy = S * 0.16 * k - Math.sin((1 - k) * Math.PI) * 18;
+          if (--this.timer <= 0) { this.state = "idle"; this.timer = this.rand(20, 60); if (w.rng() < 0.45) this.say(OUCH, 70); }
+          break;
+        }
+        case "held": { // dangles from the finger, kicking: flips through poses and swings round the pinch
+          const h = this.hold, tt = w.f - h.f0, k = c01(tt / 30), e = easeInOutCubic(k);
+          h.px = h.x0 + (h.tx - h.x0) * e;
+          h.py = h.y0 + (h.ty - h.y0) * e - Math.sin(k * Math.PI) * 40;
+          this.x = h.px; this.y = h.py + S * 0.92;
+          h.swing = (Math.sin(tt * 0.3) * 20 + Math.sin(tt * 1.3) * 7) * c01(tt / 20);
+          if (this.skin.full) this.frame = [this.skin.air, this.skin.dizzy, this.skin.roll[0], this.skin.roll[2]][((tt / 5) | 0) % 4];
+          else { this.frame = this.skin.stand; rot = Math.sin(tt * 1.1) * 14; }
+          if (tt % 40 === 20) this.dir *= -1;
+          sx = 1 + Math.sin(tt * 0.8) * 0.06; sy = 1 - Math.sin(tt * 0.8) * 0.06;
+          break;
+        }
+        case "fall": {
+          this.frame = this.skin.air;
+          const prevY = this.y;
+          this.vy = Math.min(this.vy + w.G, 40);
+          this.x += this.vx; this.y += this.vy;
+          const half = S * 0.4;
+          if (this.x < half) { this.x = half; this.vx = Math.abs(this.vx) * 0.55; }
+          if (this.x > w.W - half) { this.x = w.W - half; this.vx = -Math.abs(this.vx) * 0.55; }
+          if (this.y < w.top + S && this.vy < 0) { this.y = w.top + S; this.vy = Math.abs(this.vy) * 0.3; }
+          if (this.vx) this.dir = this.vx > 0 ? 1 : -1;
+          this.rot += this.vx * 0.8;
+          rot = this.rot;
+          if (this.vy > 0) { const fl = this.landingFloor(this.x, prevY, this.y); if (fl) { this.rot = 0; this.land(fl); } }
+          break;
+        }
+      }
+      if (this.state !== "fall") this.rot *= 0.8;
+      if (this.onSurface() || this.state === "dizzy") { this.timer -= 1; if (this.timer <= 0) this.choose(); }
+      this.pose = { dy, rot, sx, sy };
+    }
+    flip() {
+      if (this.state === "frozen") return this.snapFlip;
+      if (this.state === "climb") return this.skin.climbSprite ? (this.side > 0 ? -1 : 1) : 1;
+      return -this.dir; // sprites face left
+    }
+  }
+
+  // ---- world 1: the page around the phone (DOM, like the homepage) ----
+  const pageW = { W, floorAt: () => 1066, size: 100, top: 0, walk: 1.25, roll: 4.2, climb: 1.1, G: 0.55, pets: [], fx: [], rects: [], f: -1, rng: null };
+  const N_PETS = 10, DROP_F0 = Math.round(1.0 * FPS), DROP_EVERY = 17; // homepage: one every 280 ms
   const layer = $("#pet-layer");
   // Elements pets land on (like [data-perch] on the homepage), once they are on screen.
   const PERCHES = [
@@ -361,10 +625,11 @@
     { id: "discord", sel: "#btn-discord", from: () => 1.45 + 0.9, inset: 30 },
     { id: "phone", sel: "#phone", from: () => PHONE_IN[1], inset: 58 },
     { id: "gift", sel: "#fc1", from: () => FC1_T + 0.6, inset: 22 },
-    { id: "code", sel: "#fc2", from: () => IMPACT_T + 1.7, inset: 22 },
   ];
   let BASE = null; // stage-space rects of the perches, measured once with transforms cleared
   function measurePerches() {
+    const cam = $("#cam"), keepCam = cam.style.transform;
+    cam.style.transform = "none";
     const st = $("#stage").getBoundingClientRect(), s = st.width / W;
     BASE = {};
     for (const p of PERCHES) {
@@ -374,6 +639,7 @@
       [el.style.transform, el.style.filter] = keep;
       BASE[p.id] = { left: (r.left - st.left) / s, right: (r.right - st.left) / s, top: (r.top - st.top) / s };
     }
+    cam.style.transform = keepCam;
   }
   function perchRects(t) {
     const out = [];
@@ -383,217 +649,71 @@
       let dx = 0, dy = 0;
       if (p.id === "phone") { const m = phoneMotion(t); dx = m.x; dy = m.y; }
       else if (p.id === "gift") dy = cardFloat(t, 0.9, 0);
-      else if (p.id === "code") dy = cardFloat(t, 0.8, 2);
       out.push({ id: p.id, left: b.left + dx + p.inset, right: b.right + dx - p.inset, top: b.top + dy });
     }
     return out;
   }
-
-  let pets = [], fx = [], rects = [], simF = -1, prng = null;
-  const prand = (a, b) => a + prng() * (b - a);
-  const ppick = (arr) => arr[(prng() * arr.length) | 0];
-  const rectOf = (id) => rects.find((r) => r.id === id) || null;
-  /** Perch (or the floor) under x that a pet falling from yFrom to yTo passes. */
-  function landingFloor(x, yFrom, yTo) {
-    let best = null;
-    for (const r of rects) {
-      if (x < r.left || x > r.right || r.top < 40 || r.top > FLOOR - 10) continue;
-      if (yFrom <= r.top + 1 && yTo >= r.top && (!best || r.top < best.top)) best = { id: r.id, top: r.top };
-    }
-    if (yTo >= FLOOR && (!best || FLOOR < best.top)) best = { id: null, top: FLOOR };
-    return best;
-  }
-
-  class PagePet {
-    constructor(x, y, skin) {
-      this.skin = skin;
-      this.x = x; this.y = y; this.vx = 0; this.vy = 0;
-      this.dir = prng() < 0.5 ? -1 : 1;
-      this.state = "fall"; this.timer = 0;
-      this.support = null; this.localX = 0; // perch id, or null for the floor
-      this.t = prng() * 100;
-      this.rot = 0; this.side = 0; this.frame = skin.air; this.bodyT = "";
-      this.bub = null; this.hopAt = -1;
-      const el = (this.el = document.createElement("div"));
-      el.className = "pet air";
-      el.style.setProperty("--size", PET_SIZE + "px");
-      el.innerHTML = '<div class="body"><img alt="" /></div><span class="shadow"></span>' +
-        `<span class="stars"><img alt="" src="${STAR_SRC}"/><img alt="" src="${STAR_SRC}"/><img alt="" src="${STAR_SRC}"/></span>` +
-        '<span class="bubble"></span>';
-      this.body = el.querySelector(".body"); this.img = el.querySelector(".body img"); this.bubble = el.querySelector(".bubble");
-      layer.appendChild(el);
-    }
-    say(text, frames = 96) { this.bub = { text, f0: simF, f1: simF + frames }; }
-    emit(ch) { fx.push({ ch, x: this.x, y: this.y - PET_SIZE, dx: prand(-30, 30), f0: simF }); }
-    onSurface() { return this.state === "idle" || this.state === "walk" || this.state === "sit" || this.state === "roll"; }
-    jump(vx, vy) { this.state = "fall"; this.support = null; this.vx = vx; this.vy = vy; }
-    supportRect() { return this.support ? rectOf(this.support) : { left: 0, right: W, top: FLOOR }; }
-    land(floor) {
-      const impact = this.vy;
-      this.y = floor.top; this.vy = 0; this.support = floor.id;
-      if (floor.id) this.localX = this.x - rectOf(floor.id).left;
-      if (impact > 22) { this.state = "dizzy"; this.timer = 100; this.vx = 0; this.say(OUCH, 84); }
-      else { this.vx *= 0.3; this.choose(); }
-    }
-    choose() {
-      const r = prng();
-      if (r < 0.22) { this.state = "idle"; this.timer = prand(60, 160); }
-      else if (r < 0.34) { this.state = "sit"; this.timer = prand(140, 300); }
-      else if (r < 0.44) { this.state = "roll"; this.timer = prand(40, 90); this.dir = prng() < 0.5 ? -1 : 1; }
-      else if (r < 0.54 && this.tryJumpUp()) { /* jumped */ }
-      else { this.state = "walk"; this.timer = prand(120, 320); if (prng() < 0.4) this.dir *= -1; }
-    }
-    /** Hop onto a perch above that's within reach. */
-    tryJumpUp() {
-      const c = [];
-      for (const r of rects) {
-        if (r.id === this.support) continue;
-        const dy = this.y - r.top;
-        if (dy < 50 || dy > 280 || r.top < 60) continue;
-        const tx = clamp(this.x, r.left + 10, r.right - 10);
-        if (Math.abs(tx - this.x) > 260) continue;
-        c.push({ tx, dy });
-      }
-      if (!c.length) return false;
-      const k = ppick(c), vy0 = -Math.sqrt(2 * PG * (k.dy + 50)), T = -vy0 / PG + Math.sqrt((2 * 50) / PG);
-      this.dir = k.tx >= this.x ? 1 : -1;
-      this.jump((k.tx - this.x) / T, vy0);
-      return true;
-    }
-    step() {
-      this.t += 1;
-      const bodyT = [];
-      // the giant's landing in the phone reaches us: everybody jumps
-      if (simF === this.hopAt && (this.onSurface() || this.state === "dizzy")) {
-        this.jump(prand(-3, 3), this.support === "phone" ? -14 : -9 - prng() * 3);
-        this.emit(ppick(["💜", "✨", "💖", "⭐"]));
-      }
-      if (this.onSurface() || this.state === "dizzy") { // ride the perch
-        const sr = this.supportRect();
-        if (!sr) this.jump(0, 0);
-        else { this.y = sr.top; if (this.support) this.x = sr.left + this.localX; }
-      }
-      switch (this.state) {
-        case "idle":
-          this.frame = this.skin.stand;
-          bodyT.push(`scale(${1 + Math.sin(this.t * 0.08) * 0.015}, ${1 - Math.sin(this.t * 0.08) * 0.02})`);
-          break;
-        case "sit":
-          this.frame = this.skin.sit;
-          bodyT.push(`scale(1.04, ${0.94 + Math.sin(this.t * 0.05) * 0.02})`);
-          break;
-        case "walk":
-        case "roll": {
-          const rolling = this.state === "roll";
-          const v = (rolling ? 4.2 : 1.25) * this.dir;
-          this.x += v;
-          if (this.support) this.localX += v;
-          if (rolling) this.frame = this.skin.roll[((this.t * 0.55) | 0) % this.skin.roll.length];
-          else if (this.skin.walk.length > 1) {
-            this.frame = this.skin.walk[((this.t * 0.22) | 0) % this.skin.walk.length];
-            bodyT.push(`translateY(${-Math.abs(Math.sin(this.t * 0.32)) * 4}px)`);
-          } else {
-            this.frame = this.skin.stand;
-            const ph = this.t * 0.32;
-            bodyT.push(`translateY(${-Math.abs(Math.sin(ph)) * 6}px) rotate(${Math.sin(ph) * 6}deg)`);
-          }
-          const sr = this.supportRect(), half = PET_SIZE * 0.3;
-          if (sr && !this.support) { // floor: at a side, sometimes climb it, else turn
-            if (this.x < half || this.x > W - half) {
-              this.x = clamp(this.x, half, W - half);
-              if (!rolling && prng() < 0.55) {
-                this.state = "climb"; this.side = this.x < W / 2 ? -1 : 1;
-                this.x = this.side < 0 ? PET_SIZE * 0.42 : W - PET_SIZE * 0.42;
-                this.timer = prand(120, 420);
-              } else this.dir *= -1;
-            }
-          } else if (sr && (this.x < sr.left + 6 || this.x > sr.right - 6)) { // perch edge: hop off or turn
-            if (prng() < 0.45) this.jump(this.dir * 2.2, -4);
-            else { this.dir *= -1; this.x = clamp(this.x, sr.left + 7, sr.right - 7); this.localX = this.x - sr.left; }
-          }
-          break;
-        }
-        case "climb":
-          this.frame = this.skin.climb;
-          this.y -= 1.1;
-          bodyT.push(`rotate(${this.side * 90}deg) translateY(${-Math.abs(Math.sin(this.t * 0.3)) * 4}px)`);
-          if (--this.timer <= 0 || this.y < PET_SIZE + 70) { this.say(ppick(PHRASES), 54); this.jump(-this.side * prand(1.5, 4), -2); }
-          break;
-        case "dizzy":
-          this.frame = this.skin.dizzy;
-          bodyT.push(`rotate(${Math.sin(this.t * 0.25) * 8}deg)`);
-          break;
-        case "fall": {
-          this.frame = this.skin.air;
-          const prevY = this.y;
-          this.vy = Math.min(this.vy + PG, 40);
-          this.x += this.vx; this.y += this.vy;
-          const half = PET_SIZE * 0.4;
-          if (this.x < half) { this.x = half; this.vx = Math.abs(this.vx) * 0.55; }
-          if (this.x > W - half) { this.x = W - half; this.vx = -Math.abs(this.vx) * 0.55; }
-          if (this.y < PET_SIZE && this.vy < 0) { this.y = PET_SIZE; this.vy = Math.abs(this.vy) * 0.3; }
-          if (this.vx) this.dir = this.vx > 0 ? 1 : -1;
-          this.rot += this.vx * 0.8;
-          bodyT.push(`rotate(${this.rot}deg)`);
-          if (this.vy > 0) { const fl = landingFloor(this.x, prevY, this.y); if (fl) { this.rot = 0; this.land(fl); } }
-          break;
-        }
-      }
-      if (this.state !== "fall") this.rot *= 0.8;
-      if (this.onSurface() || this.state === "dizzy") { this.timer -= 1; if (this.timer <= 0) this.choose(); }
-      this.bodyT = bodyT.join(" ");
-    }
-    draw(f) {
-      const el = this.el, sz = PET_SIZE;
-      el.classList.toggle("air", this.state === "fall" || this.state === "climb");
-      el.classList.toggle("dizzy", this.state === "dizzy");
-      el.style.transform = `translate3d(${this.x - sz / 2}px, ${this.y - sz}px, 0)`;
-      if (this.img.getAttribute("src") !== this.frame) this.img.setAttribute("src", this.frame);
-      this.body.style.transform = `scaleX(${this.state === "climb" ? 1 : -this.dir}) ${this.bodyT}`;
-      const b = this.bub;
-      if (b && f >= b.f0 && f <= b.f1 + 15) {
-        if (this.bubble.textContent !== b.text) this.bubble.textContent = b.text;
-        const kIn = (f - b.f0) / 21, kOut = (f - b.f1) / 15;
-        this.bubble.style.opacity = f > b.f1 ? 1 - kOut : c01(kIn * 1.4);
-        this.bubble.style.scale = f > b.f1 ? 1 : 0.6 + 0.4 * easeOutBack(c01(kIn), 2.2);
-      } else this.bubble.style.opacity = 0;
-    }
-  }
-
   let IMPACT_F = -1;
-  function resetPets() {
+  function resetPage() {
     layer.textContent = "";
-    pets = []; fx = []; simF = -1;
-    prng = mulberry32(SEED * 7919 + 13);
+    pageW.pets = []; pageW.fx = []; pageW.f = -1;
+    pageW.rng = mulberry32(SEED * 7919 + 13);
     IMPACT_F = Math.round(IMPACT_T * FPS);
   }
-  function simStep() {
-    simF++;
-    rects = perchRects(simF / FPS);
-    if (simF === 0) { // like the homepage: the first pet is already standing on the floor
-      const p = new PagePet(W * 0.62, FLOOR, PET_SKINS[0]);
+  function pageStep() {
+    const w = pageW;
+    w.f++;
+    w.rects = perchRects(w.f / FPS);
+    if (w.f === 0) { // like the homepage: the first pet is already standing on the floor
+      const p = new Pet(w, W * 0.62, w.floorAt(0), PET_SKINS[0]);
       p.state = "idle"; p.timer = 90; p.frame = p.skin.stand;
-      pets.push(p);
+      w.pets.push(p);
     }
-    const k = simF - DROP_F0;
+    const k = w.f - DROP_F0;
     if (k >= 0 && k % DROP_EVERY === 0 && k / DROP_EVERY < N_PETS - 1) { // the rest drop in, one by one
       const i = k / DROP_EVERY + 1;
-      const p = new PagePet(((i + 0.45) / N_PETS) * W, -30 - (i % 3) * 36, PET_SKINS[i % PET_SKINS.length]);
-      p.vx = prand(-3, 3);
-      pets.push(p);
+      const p = new Pet(w, ((i + 0.45) / N_PETS) * W, -30 - (i % 3) * 36, PET_SKINS[i % PET_SKINS.length]);
+      p.vx = p.rand(-3, 3);
+      w.pets.push(p);
     }
-    if (simF === IMPACT_F) for (const p of pets) p.hopAt = simF + Math.round(Math.abs(p.x - 1390) / 40); // wave out from the phone
-    for (const p of pets) p.step();
-    fx = fx.filter((e) => simF - e.f0 < 60);
+    if (w.f === IMPACT_F) for (const p of w.pets) p.hopAt = w.f + Math.round(Math.abs(p.x - 1390) / 40); // wave out from the phone
+    for (const p of w.pets) p.step();
+    w.fx = w.fx.filter((e) => w.f - e.f0 < 60);
+  }
+  function petEl(p) {
+    if (p.el) return p.el;
+    const el = (p.el = document.createElement("div"));
+    el.className = "pet air";
+    el.style.setProperty("--size", pageW.size + "px");
+    el.innerHTML = '<div class="body"><img alt="" /></div><span class="shadow"></span>' +
+      `<span class="stars"><img alt="" src="${STAR_SRC}"/><img alt="" src="${STAR_SRC}"/><img alt="" src="${STAR_SRC}"/></span>` +
+      '<span class="bubble"></span>';
+    p.body = el.querySelector(".body"); p.img = el.querySelector(".body img"); p.bubble = el.querySelector(".bubble");
+    layer.appendChild(el);
+    return el;
   }
   function renderPets(f) {
     if (!BASE) return;
-    if (f < simF) resetPets();
-    while (simF < f) simStep();
-    for (const p of pets) p.draw(f);
-    // floating hearts / sparkles
+    if (f < pageW.f) resetPage();
+    while (pageW.f < f) pageStep();
+    const sz = pageW.size;
+    for (const p of pageW.pets) {
+      const el = petEl(p), q = p.pose;
+      el.classList.toggle("air", p.state === "fall" || p.state === "climb");
+      el.classList.toggle("dizzy", p.state === "dizzy");
+      el.style.transform = `translate3d(${p.x - sz / 2}px, ${p.y - sz}px, 0)`;
+      if (p.img.getAttribute("src") !== p.frame) p.img.setAttribute("src", p.frame);
+      p.body.style.transform = `scaleX(${p.flip()}) translateY(${q.dy}px) rotate(${q.rot}deg) scale(${q.sx}, ${q.sy})`;
+      const b = p.bub;
+      if (b && f >= b.f0 && f <= b.f1 + 15) {
+        if (p.bubble.textContent !== b.text) p.bubble.textContent = b.text;
+        const kIn = (f - b.f0) / 21, kOut = (f - b.f1) / 15;
+        p.bubble.style.opacity = f > b.f1 ? 1 - kOut : c01(kIn * 1.4);
+        p.bubble.style.scale = f > b.f1 ? 1 : 0.6 + 0.4 * easeOutBack(c01(kIn), 2.2);
+      } else p.bubble.style.opacity = 0;
+    }
     const spans = $$(".fx", layer);
-    fx.forEach((e, i) => {
+    pageW.fx.forEach((e, i) => {
       let s = spans[i];
       if (!s) { s = document.createElement("span"); s.className = "fx"; layer.appendChild(s); }
       const k = (f - e.f0) / 60, q = easeOutCubic(k);
@@ -601,7 +721,376 @@
       s.style.opacity = 1 - k;
       s.style.transform = `translate(${e.x + e.dx * q}px, ${e.y - 70 * q}px) translate(-50%, 0) scale(${0.6 + 0.7 * q})`;
     });
-    spans.slice(fx.length).forEach((s) => s.remove());
+    spans.slice(pageW.fx.length).forEach((s) => s.remove());
+  }
+
+  // ---- iOS-style app icons (drawn here as simple SVGs in the iOS look, not Apple's artwork) ----
+  const LBL = (en, vi) => (LANG === "vi" ? vi : en);
+  const APPS = {
+    camera: { bg: "linear-gradient(#f2f2f4,#a3a5ab)", label: LBL("Camera", "Camera"),
+      svg: '<rect x="10" y="19" width="40" height="27" rx="6" fill="#2c2c2f"/><rect x="22" y="15" width="16" height="7" rx="2.5" fill="#2c2c2f"/><circle cx="30" cy="32.5" r="9.5" fill="#5d6673"/><circle cx="30" cy="32.5" r="6.5" fill="#16263a"/><circle cx="27.6" cy="30" r="2" fill="#9cc2ff"/><circle cx="43" cy="24" r="1.7" fill="#f6c443"/>' },
+    photos: { bg: "#fff", label: LBL("Photos", "Ảnh"),
+      svg: ["#f7b73c", "#f78a2e", "#ee4a5a", "#c55dca", "#7a6ff2", "#3ea8f6", "#4bd864", "#a7d84a"].map((c, i) =>
+        `<ellipse cx="30" cy="19.5" rx="6.6" ry="11" fill="${c}" fill-opacity="0.86" transform="rotate(${i * 45} 30 30)"/>`).join("") },
+    calendar: { bg: "#fff", label: LBL("Calendar", "Lịch"),
+      svg: `<text x="30" y="19" text-anchor="middle" font-family="-apple-system,system-ui" font-size="9.5" font-weight="600" fill="#f2453d">${LBL("FRIDAY", "THỨ SÁU")}</text><text x="30" y="47" text-anchor="middle" font-family="-apple-system,system-ui" font-size="29" font-weight="300" fill="#111">27</text>` },
+    clock: { bg: "#111", label: LBL("Clock", "Đồng hồ"),
+      svg: '<circle cx="30" cy="30" r="23" fill="#fff"/>' + Array.from({ length: 12 }, (_, i) => `<line x1="30" y1="9.5" x2="30" y2="12.5" stroke="#111" stroke-width="1.6" transform="rotate(${i * 30} 30 30)"/>`).join("") +
+        '<line x1="30" y1="30" x2="30" y2="17" stroke="#111" stroke-width="2.6" stroke-linecap="round"/><line x1="30" y1="30" x2="39" y2="35" stroke="#111" stroke-width="2.6" stroke-linecap="round"/><line x1="30" y1="34" x2="30" y2="12" stroke="#f39c12" stroke-width="1.1"/><circle cx="30" cy="30" r="1.8" fill="#f39c12"/>' },
+    weather: { bg: "linear-gradient(#2f7ff3,#6db5ff)", label: LBL("Weather", "Thời tiết"),
+      svg: '<circle cx="23" cy="23" r="9" fill="#ffd43b"/><g fill="#fff"><circle cx="27" cy="38" r="7"/><circle cx="35" cy="33" r="9"/><circle cx="43" cy="38" r="6.5"/><rect x="21" y="38" width="28" height="7" rx="3.5"/></g>' },
+    maps: { bg: "linear-gradient(135deg,#dff3cf,#b8e2a0)", label: LBL("Maps", "Bản đồ"),
+      svg: '<path d="M-2 42 L62 20" stroke="#fff" stroke-width="7"/><path d="M20 -2 L36 62" stroke="#f9d65b" stroke-width="5"/><path d="M41 23 l7 15 l-7 -4 l-7 4z" fill="#1f7cf5" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>' },
+    notes: { bg: "#fff", label: LBL("Notes", "Ghi chú"),
+      svg: '<rect x="0" y="0" width="60" height="16" fill="#f8cf3f"/><path d="M8 27 H52 M8 36 H52 M8 45 H52" stroke="#d6d6db" stroke-width="1.6"/><path d="M0 16 H60" stroke="#e0b52c" stroke-width="1" stroke-dasharray="1.5 2"/>' },
+    reminders: { bg: "#fff", label: LBL("Reminders", "Lời nhắc"),
+      svg: [["#0a84ff", 17], ["#ff3b30", 30], ["#ff9f0a", 43]].map(([c, y]) => `<circle cx="15" cy="${y}" r="4.6" fill="none" stroke="${c}" stroke-width="2.4"/><circle cx="15" cy="${y}" r="2" fill="${c}"/><path d="M25 ${y} H50" stroke="#d6d6db" stroke-width="1.6"/>`).join("") },
+    appstore: { bg: "linear-gradient(#1bc0fb,#1f6ff2)", label: "App Store",
+      svg: '<g stroke="#fff" stroke-width="4.2" stroke-linecap="round" fill="none"><path d="M24.5 15 L37 40"/><path d="M35.5 15 L23 40"/><path d="M16 35 H44"/></g>' },
+    settings: { bg: "linear-gradient(#a8a8ad,#6c6c71)", label: LBL("Settings", "Cài đặt"),
+      svg: '<circle cx="30" cy="30" r="17" fill="none" stroke="#3a3a3d" stroke-width="7" stroke-dasharray="4.4 2.8"/><circle cx="30" cy="30" r="14" fill="#d4d4d8"/><circle cx="30" cy="30" r="6.5" fill="#8e8e93"/><circle cx="30" cy="30" r="3" fill="#d4d4d8"/>' },
+    mail: { bg: "linear-gradient(#1a8cff,#52c2ff)", label: "Mail",
+      svg: '<rect x="11" y="18" width="38" height="25" rx="3.5" fill="#fff"/><path d="M11.5 20 L30 33.5 L48.5 20" fill="none" stroke="#2a86ee" stroke-width="2.4" stroke-linejoin="round"/>' },
+    facetime: { bg: "linear-gradient(#5ce47b,#21b04b)", label: "FaceTime",
+      svg: '<rect x="11" y="20" width="25" height="20" rx="5" fill="#fff"/><path d="M38 27.5 L49 21 V39 L38 32.5Z" fill="#fff" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>' },
+    calculator: { bg: "#1c1c1e", label: LBL("Calculator", "Máy tính"),
+      svg: [0, 1, 2, 3].flatMap((r) => [0, 1, 2].map((c) => `<circle cx="${15 + c * 15}" cy="${15 + r * 10.5}" r="4.4" fill="${c === 2 ? "#ff9f0a" : r === 0 ? "#a5a5a5" : "#505052"}"/>`)).join("") },
+    wallet: { bg: "#111", label: LBL("Wallet", "Ví"),
+      svg: '<rect x="10" y="13" width="40" height="11" rx="3" fill="#36a3ff"/><rect x="10" y="19" width="40" height="11" rx="3" fill="#ffb800"/><rect x="10" y="25" width="40" height="11" rx="3" fill="#ff4d4d"/><rect x="10" y="31" width="40" height="11" rx="3" fill="#32d26a"/><path d="M10 36 H25 a5 5 0 0 0 10 0 H50 V46 a3 3 0 0 1 -3 3 H13 a3 3 0 0 1 -3 -3Z" fill="#2c2c2f"/>' },
+    health: { bg: "#fff", label: LBL("Health", "Sức khỏe"),
+      svg: '<path d="M30 47 C14 35 11 24 20 18.5 C25 15.5 28.5 18 30 21 C31.5 18 35 15.5 40 18.5 C49 24 46 35 30 47Z" fill="#ff375f"/>' },
+    files: { bg: "#fff", label: LBL("Files", "Tệp"),
+      svg: '<path d="M10 18 a3 3 0 0 1 3 -3 h11 l4 4 h19 a3 3 0 0 1 3 3 v4 H10Z" fill="#5fb0ff"/><path d="M10 24 H50 V43 a3 3 0 0 1 -3 3 H13 a3 3 0 0 1 -3 -3Z" fill="#1e88f5"/>' },
+    phone: { bg: "linear-gradient(#5ce47b,#21b04b)", label: LBL("Phone", "Điện thoại"),
+      svg: '<path d="M21 14.5c1.6-1 3.7-.6 4.6 1l2.8 5.4c.8 1.5.4 3.3-.9 4.4l-2 1.6c1.8 3.9 4.8 6.9 8.7 8.7l1.6-2c1.1-1.3 2.9-1.7 4.4-.9l5.4 2.8c1.6.9 2 3 1 4.6-1.9 2.9-5.4 4.4-8.8 3.4C27.6 41 19 32.4 16.4 22.2c-.9-3.4.6-6.9 4.6-7.7z" fill="#fff"/>' },
+    safari: { bg: "#fff", label: "Safari",
+      svg: '<circle cx="30" cy="30" r="23" fill="#1d8df3"/><circle cx="30" cy="30" r="20" fill="none" stroke="#fff" stroke-opacity="0.85" stroke-width="1.2" stroke-dasharray="0.9 2.3"/><path d="M30 30 L43 17 L33 33Z" fill="#ff3b30"/><path d="M30 30 L17 43 L27 27Z" fill="#fff"/>' },
+    messages: { bg: "linear-gradient(#5ce47b,#21b04b)", label: LBL("Messages", "Tin nhắn"),
+      svg: '<ellipse cx="30" cy="28" rx="19" ry="15" fill="#fff"/><path d="M15 39 C15 43 12.5 45.5 10.5 46.5 C15 47 19 45 21.5 41.5Z" fill="#fff"/>' },
+    music: { bg: "linear-gradient(#fd6080,#fa233b)", label: LBL("Music", "Nhạc"),
+      svg: '<path d="M38.5 13.5 V36.5 a5.5 4.6 0 1 1 -3 -4.2 V21.4 L26 23.4 V40.5 a5.5 4.6 0 1 1 -3 -4.2 V18.6 Z" fill="#fff"/>' },
+    podcasts: { bg: "linear-gradient(#cf6fd8,#7a2ff0)", label: "Podcasts",
+      svg: '<circle cx="30" cy="27" r="15" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="70 25" transform="rotate(115 30 27)"/><circle cx="30" cy="27" r="8.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-dasharray="38 16" transform="rotate(120 30 27)"/><circle cx="30" cy="26" r="3.6" fill="#fff"/><rect x="27.6" y="32" width="4.8" height="15" rx="2.4" fill="#fff"/>' },
+    books: { bg: "linear-gradient(#ffb43c,#ff8800)", label: LBL("Books", "Sách"),
+      svg: '<path d="M30 20 C25 16 17 16 12 18 V43 C17 41 25 41 30 45 C35 41 43 41 48 43 V18 C43 16 35 16 30 20Z" fill="#fff"/><path d="M30 20 V45" stroke="#ff9a1a" stroke-width="1.6"/>' },
+    tv: { bg: "#111", label: "TV",
+      svg: '<text x="30" y="38" text-anchor="middle" font-family="-apple-system,system-ui" font-size="22" font-weight="700" fill="#fff">tv</text>' },
+    home: { bg: "linear-gradient(#ffd35a,#ff9f0a)", label: LBL("Home", "Nhà"),
+      svg: '<path d="M30 14 L49 29 H44 V46 H35 V36 H25 V46 H16 V29 H11Z" fill="#fff" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>' },
+    stocks: { bg: "#111", label: LBL("Stocks", "Chứng khoán"),
+      svg: '<path d="M8 40 L18 33 L25 37 L34 24 L42 28 L52 16" fill="none" stroke="#30d158" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>' },
+    translate: { bg: "linear-gradient(#2d6df6,#1a4dd4)", label: LBL("Translate", "Dịch thuật"),
+      svg: '<text x="21" y="33" text-anchor="middle" font-family="-apple-system,system-ui" font-size="19" font-weight="700" fill="#fff">A</text><text x="39" y="45" text-anchor="middle" font-family="system-ui" font-size="16" fill="#fff">文</text>' },
+    findmy: { bg: "linear-gradient(#5ad68a,#2db571)", label: LBL("Find My", "Tìm"),
+      svg: '<circle cx="30" cy="30" r="17" fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="2"/><circle cx="30" cy="30" r="10" fill="none" stroke="#fff" stroke-opacity="0.8" stroke-width="2"/><circle cx="30" cy="30" r="4.5" fill="#fff"/>' },
+    shortcuts: { bg: "linear-gradient(135deg,#ff5ea3,#5c6cff)", label: LBL("Shortcuts", "Phím tắt"),
+      svg: '<rect x="16" y="13" width="24" height="24" rx="6" fill="#fff" fill-opacity="0.55" transform="rotate(45 28 25)"/><rect x="20" y="23" width="24" height="24" rx="6" fill="#fff" transform="rotate(45 32 35)"/>' },
+  };
+  const PAGE1 = ["camera", "photos", "calendar", "clock", "weather", "maps", "notes", "reminders", "appstore", "settings", "mail", "facetime", "calculator", "wallet", "health", "files"];
+  const PAGE2 = ["podcasts", "books", "tv", "home", "stocks", "translate", "findmy", "shortcuts"];
+  const DOCK = ["phone", "safari", "messages", "music"];
+  const iconHtml = (k) => `<div class="ic" style="background:${APPS[k].bg}"><svg viewBox="0 0 60 60">${APPS[k].svg}</svg></div>`;
+  $("#grid1").innerHTML = PAGE1.map((k) => `<div class="app">${iconHtml(k)}<span>${APPS[k].label}</span></div>`).join("");
+  $("#grid2").innerHTML = PAGE2.map((k) => `<div class="app">${iconHtml(k)}<span>${APPS[k].label}</span></div>`).join("");
+  $("#dock").innerHTML = DOCK.map(iconHtml).join("");
+  const appEls = $$("#grid1 .app");
+
+  // ---- world 2: the phone's home screen (canvas in trailer-1 units, 720×1530) ----
+  const homeEl = $("#home"), pagesEl = $("#pages"), dotEls = $$("#dots i");
+  const homeCv = $("#homeCv"), hc = homeCv.getContext("2d");
+  const FLOOR_Y = new Float32Array(720).fill(1250); // cloud tops in the phone scene, sampled from trailer 1
+  const homeW = { W: 720, floorAt: (x) => FLOOR_Y[clamp(x | 0, 0, 719)], size: 132, top: 100, walk: 2.2, roll: 4.5, climb: 1.3, G: 0.55, pets: [], fx: [], rects: [], f: -1, rng: null,
+    giant: null, shake: 0, finger: null, fingerOut: null, second: null, ready: false };
+  const GIANT_HOLD = [360, 450], PET_HOLD = [360, 560], LIFT_F = 30, DANGLE_F = 120, APPROACH_F = 20, PRESS_F = 28;
+  let SNAP = null; // trailer 1 at the moment the home screen takes over
+  let F_HOME = 0, F_DROP = 0, F_G1 = 0, F_G2 = 0;
+
+  class HomeGiant { // the giant from the icon (../trailer/giant.js), now living on the home screen
+    constructor(w, s) {
+      this.w = w; this.x = s.x; this.y = s.y; this.dir = s.dir || -1;
+      this.h = 238; this.u = this.h / MooshiGiant.H; this.wd = 460 * this.u; // same size as in trailer 1
+      this.state = s.state === "rest" ? "rest" : "fall"; this.t = 0; this.sq = 0; this.sqv = 0; this.gq = 0; this.gv = 0; this.vy = 0;
+      this.bub = null; this.landF = -999; this.hold = null;
+    }
+    say(text, frames = 100) { this.bub = { text, f0: this.w.f, f1: this.w.f + frames }; }
+    step() {
+      const w = this.w;
+      this.t++;
+      this.sqv += -this.sq * 0.22; this.sqv *= 0.78; this.sq += this.sqv;
+      this.gv += -this.gq * 0.16; this.gv *= 0.9; this.gq += this.gv;
+      if (this.state === "fall") {
+        this.vy = Math.min(this.vy + 0.7, 40); this.y += this.vy;
+        const fy = w.floorAt(this.x);
+        if (this.y >= fy) { this.y = fy; this.thud(this.vy); }
+      } else if (this.state === "held") {
+        const h = this.hold, tt = w.f - h.f0, k = c01(tt / LIFT_F), e = easeInOutCubic(k);
+        h.px = h.x0 + (h.tx - h.x0) * e;
+        h.py = h.y0 + (h.ty - h.y0) * e - Math.sin(k * Math.PI) * 50;
+        h.swing = (Math.sin(tt * 0.22) * 16 + Math.sin(tt * 1.1) * 5) * c01(tt / 20);
+        this.x = h.px; this.y = h.py + this.h * 0.95;
+        if (tt % 18 === 0) this.gv += 0.18; // the gift bounces about as it kicks
+      }
+    }
+    thud(v) {
+      const w = this.w;
+      this.state = "rest"; this.vy = 0; this.landF = w.f;
+      this.sq = Math.min(0.42, v / 60); this.gv += Math.min(0.42, v / 60);
+      w.shake = Math.max(w.shake, Math.min(16, v * 0.5));
+      if (v > 15) {
+        this.say("Mooshi!", 90);
+        for (const p of w.pets) {
+          const d = Math.abs(p.x - this.x);
+          if (p.onSurface() && !p.support && d < 380) p.jump(p.rand(-2, 2), -5 - 6 * (1 - d / 380));
+        }
+      }
+    }
+    grab(tx, ty) {
+      const py = this.y - this.h * 0.95;
+      this.state = "held";
+      this.hold = { x0: this.x, y0: py, tx, ty, f0: this.w.f, px: this.x, py, swing: 0 };
+      this.say(HELD, 130);
+    }
+    release() { const h = this.hold; this.hold = null; this.y = h.py + this.h * 0.95; this.state = "fall"; this.vy = 0; }
+    pose() {
+      const w = this.w, P = { eyes: "open", mouth: "w", hat: Math.sin(this.t * 0.05) * 0.06, tail: 0, feet: "sit", ph: 0, wave: 0, t: this.t, gq: this.gq, gv: this.gv };
+      if (this.state === "held") { // kicking and flailing
+        const tt = w.f - this.hold.f0;
+        P.eyes = ((tt / 9) | 0) % 2 ? "squint" : "wow"; P.mouth = "o";
+        P.feet = ((tt / 14) | 0) % 2 ? "walk" : "air"; P.ph = tt * 0.7;
+        P.wave = 0.55 + 0.45 * Math.sin(tt * 0.55);
+        P.hat = -this.hold.swing * 0.02 + Math.sin(tt * 0.35) * 0.35;
+        P.tail = Math.sin(tt * 0.45) * 0.5;
+      } else if (this.state === "fall") { P.eyes = "wow"; P.mouth = "o"; P.feet = "air"; P.hat = 0.5; P.tail = -0.6; }
+      else {
+        if (w.f - this.landF < 24) { P.eyes = "squint"; P.mouth = "o"; }
+        else if (this.t % 170 < 7) P.eyes = "blink";
+        if (this.bub && w.f - this.bub.f0 < 45) P.mouth = "o";
+      }
+      return P;
+    }
+    draw(ctx) {
+      const P = this.pose();
+      if (this.state === "held") {
+        const h = this.hold;
+        ctx.save();
+        ctx.translate(h.px, h.py); ctx.rotate((h.swing * Math.PI) / 180); ctx.translate(0, this.h * 0.95);
+        ctx.scale(this.dir > 0 ? -this.u : this.u, this.u);
+        MooshiGiant.draw(ctx, P);
+        ctx.restore();
+        return;
+      }
+      if (this.state !== "fall") {
+        ctx.fillStyle = "rgba(120,70,170,0.18)";
+        ctx.beginPath(); ctx.ellipse(this.x, this.y - 3, this.wd * 0.42, this.h * 0.05, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      const q = this.sq, sx = 1 + Math.sin(this.t * 0.07) * 0.015, sy = 1 - Math.sin(this.t * 0.07) * 0.02;
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      ctx.scale(sx * (1 + q * 0.5), sy * (1 - q));
+      ctx.scale(this.dir > 0 ? -this.u : this.u, this.u);
+      MooshiGiant.draw(ctx, P);
+      ctx.restore();
+    }
+  }
+
+  function snapFrame(sk, s) {
+    if (s.state === "rest") return s.act === "sit" || s.act === "crouch" ? sk.sit : s.act === "roll" ? sk.roll[0] : sk.stand;
+    if (s.state === "dizzy" || s.state === "down" || s.state === "getup") return sk.dizzy;
+    if (s.state === "climb" || s.state === "cling") return sk.climb;
+    return sk.air;
+  }
+  /** Take a pet over from trailer 1 in whatever it was doing, so nothing jumps at the handover. */
+  function adopt(w, s) {
+    const p = new Pet(w, s.x, s.y, skinByName(s.skin));
+    p.dir = s.dir; p.side = s.side; p.rot = s.rot || 0; p.snap = s;
+    const onLogo = s.on === "icon" || s.on === "letter" || s.on === "ribbon";
+    const freeze = () => { // standing on the logo group: stays put until it has faded from under it, then drops
+      p.state = "frozen"; p.frame = snapFrame(p.skin, s);
+      p.snapPose = { dy: 0, rot: s.rot || 0, sx: 1, sy: 1 };
+      p.snapFlip = s.state === "climb" || s.state === "cling" ? (s.side > 0 ? -1 : 1) : -s.dir;
+      p.pose = p.snapPose;
+    };
+    switch (s.state) {
+      case "rest":
+        if (onLogo) freeze();
+        else { p.state = s.act === "walk" ? "walk" : s.act === "sit" ? "sit" : s.act === "roll" && p.skin.full ? "roll" : "idle"; p.timer = 40 + Math.min(Math.max(s.timer || 0, 0), 120); }
+        break;
+      case "dizzy": if (onLogo) freeze(); else { p.state = "dizzy"; p.timer = Math.max(20, s.timer || 60); } break;
+      case "down": p.state = "down"; p.timer = Math.max(1, s.timer || 60); p.downSide = s.downSide || 1; break;
+      case "getup": p.state = "getup"; p.timer = Math.max(1, s.timer || 18); p.downSide = s.downSide || 1; break;
+      case "knock":
+        if (s.kn && s.kn.started) { p.state = "fall"; p.vx = s.kn.vx; p.vy = s.kn.vy0 + w.G * s.kn.t; }
+        else if (onLogo) freeze(); else { p.state = "idle"; p.timer = 30; }
+        break;
+      case "fall": p.state = "fall"; p.vx = s.vx || 0; p.vy = s.vy || 0; break;
+      case "climb":
+        if (s.edgeClimb) { p.state = "climb"; p.timer = 90; p.x = s.side < 0 ? w.size * 0.27 : w.W - w.size * 0.27; }
+        else freeze();
+        break;
+      default: freeze(); // clinging to the icon or a letter, pulling up over an edge
+    }
+    if (p.state !== "frozen") p.frame = snapFrame(p.skin, s);
+    return p;
+  }
+  function homeReset() {
+    const w = homeW;
+    w.rng = mulberry32(SEED * 31337 + 7);
+    w.f = F_HOME - 1; w.fx = []; w.shake = 0; w.finger = null; w.fingerOut = null; w.second = null; w.ready = true;
+    w.pets = SNAP.pets.map((s) => adopt(w, s));
+    w.giant = SNAP.giant ? new HomeGiant(w, SNAP.giant) : null;
+  }
+  /** Second pet to pick up: the little mooshi hamster if it's standing around, else whoever is nearest the middle. */
+  function pickSecond(w) {
+    const ok = w.pets.filter((p) => p.onSurface() || p.state === "dizzy");
+    return ok.find((p) => p.skin.name === "mooshi") ||
+      ok.sort((a, b) => Math.abs(a.x - 360) - Math.abs(b.x - 360))[0] ||
+      w.pets.find((p) => p.state !== "climb") || null;
+  }
+  /** One finger gesture: appear on the pinch point, press, carry for the lift and dangle, let go. */
+  function fingerScript(w, who, g, hold) {
+    if (!who) return;
+    const pinch = who.hold ? [who.hold.px, who.hold.py] : [who.x, who.y - (who.h ? who.h * 0.95 : w.size * 0.92)];
+    if (g >= 0 && g < PRESS_F) w.finger = { x: pinch[0], y: pinch[1], a: c01(g / 6), off: 1 - easeOutCubic(c01(g / APPROACH_F)), press: c01((g - APPROACH_F) / 6), top: true };
+    if (g === PRESS_F) who.grab(hold[0], hold[1]);
+    if (g >= PRESS_F && who.state === "held") w.finger = { x: who.hold.px, y: who.hold.py, a: 1, off: 0, press: 1, top: true };
+    if (g === PRESS_F + LIFT_F + DANGLE_F && who.state === "held") { w.fingerOut = { x: who.hold.px, y: who.hold.py, f0: w.f }; who.release(); }
+  }
+  function homeStep() {
+    const w = homeW;
+    w.f++;
+    w.finger = null;
+    if (w.f === F_DROP) for (const p of w.pets) if (p.state === "frozen") { p.state = "fall"; p.vx = 0; p.vy = 0; } // the logo is gone
+    fingerScript(w, w.giant, w.f - F_G1, GIANT_HOLD);
+    if (w.f === F_G2) w.second = pickSecond(w);
+    fingerScript(w, w.second, w.f - F_G2, PET_HOLD);
+    if (w.giant) w.giant.step();
+    for (const p of w.pets) p.step();
+    w.fx = w.fx.filter((e) => w.f - e.f0 < 60);
+    w.shake *= 0.88;
+    if (w.shake < 0.3) w.shake = 0;
+  }
+
+  // canvas drawing for the home screen
+  function drawPetCv(ctx, p, f) {
+    const S = homeW.size, im = img(p.frame);
+    if (!im.naturalWidth) return;
+    if (p.onSurface() || p.state === "dizzy") {
+      ctx.fillStyle = "rgba(120,70,170,0.16)";
+      ctx.beginPath(); ctx.ellipse(p.x, p.y - 2, S * 0.25, S * 0.055, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    const q = p.pose;
+    ctx.save();
+    if (p.state === "held") {
+      const h = p.hold;
+      ctx.translate(h.px, h.py); ctx.rotate((h.swing * Math.PI) / 180); ctx.translate(0, S * 0.92);
+    } else ctx.translate(p.x + (p.state === "climb" && p.skin.climbSprite ? p.side * S * 0.07 : 0), p.y);
+    ctx.translate(0, q.dy - S * 0.45); ctx.rotate((q.rot * Math.PI) / 180); ctx.translate(0, S * 0.45);
+    ctx.scale(p.flip() * q.sx, q.sy);
+    ctx.drawImage(im, -S / 2, -S + S * 0.03, S, S);
+    ctx.restore();
+    if (p.state === "dizzy" || p.state === "down") {
+      const star = img(STAR_SRC);
+      for (let k = 0; k < 3; k++) {
+        const a = f * 0.12 + k * 2.094;
+        ctx.drawImage(star, p.x + Math.cos(a) * S * 0.3 - 21, p.y - S * (p.state === "down" ? 0.5 : 0.86) + Math.sin(a) * S * 0.08 - 21, 42, 42);
+      }
+    }
+  }
+  function bubbleCv(ctx, x, y, b, f) {
+    if (!b || f < b.f0 || f > b.f1 + 15) return;
+    const kIn = (f - b.f0) / 12;
+    const a = f > b.f1 ? 1 - (f - b.f1) / 15 : c01(kIn * 1.4), pop = f > b.f1 ? 1 : easeOutBack(c01(kIn), 2.4);
+    ctx.save();
+    ctx.font = "700 32px Kodchasan, sans-serif";
+    const bw = Math.max(64, ctx.measureText(b.text).width + 40), bh = 54, k = 1.3;
+    ctx.globalAlpha = a;
+    ctx.translate(clamp(x, (bw * k) / 2 + 16, homeW.W - (bw * k) / 2 - 16), Math.max(homeW.top + 90, y));
+    ctx.scale(pop * k, pop * k);
+    ctx.shadowColor = "rgba(120,80,200,0.25)"; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.roundRect(-bw / 2, -bh, bw, bh, 27); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-10, -2); ctx.lineTo(0, 13); ctx.lineTo(10, -2); ctx.fill();
+    ctx.shadowColor = "transparent";
+    ctx.fillStyle = "#7b5cf0"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(b.text, 0, -bh / 2 + 1);
+    ctx.restore();
+  }
+  // The hand is the picture supplied for the trailer (assets/hand.png, background cut away).
+  const HAND = img("assets/hand.png"), HAND_TIP = [24, 7]; // fingertip in the picture
+  /**
+   * Hand with its fingertip at (x, y). From below (swipes) it is drawn as in the picture, finger up and
+   * to the left; from above (picking pets up) it is flipped upside down, so a pet hanging under the
+   * fingertip isn't covered. press 0..1 pushes it in; off 0..1 slides it away (coming in / lifting off).
+   */
+  function drawHand(ctx, x, y, k, a, press = 0, off = 0, top = false) {
+    if (!(a > 0) || !HAND.naturalWidth) return;
+    const s = k * (1 - 0.07 * press), sy = top ? -1 : 1;
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.shadowColor = "rgba(60,15,110,0.3)"; ctx.shadowBlur = 18; ctx.shadowOffsetX = 8; ctx.shadowOffsetY = 12;
+    ctx.translate(x + off * 300 * k, y + sy * off * 360 * k);
+    ctx.scale(s, s * sy);
+    ctx.drawImage(HAND, -HAND_TIP[0], -HAND_TIP[1]);
+    ctx.restore();
+  }
+  /** Home screen swipe: to page 2 (finger drags right to left), a beat, then back. Pure function of t. */
+  function swipeAt(t) {
+    const s = t - T_SWIPE, seg = (a, b) => c01((s - a) / (b - a));
+    const hand = (x, k, s0) => ({ x, y: 760, a: Math.min(seg(s0, s0 + 0.12), 1 - seg(s0 + 0.6, s0 + 0.78)),
+      off: seg(s0 + 0.6, s0 + 0.78) * 0.8 + (1 - easeOutCubic(seg(s0, s0 + 0.2))), press: Math.min(seg(s0 + 0.18, s0 + 0.26), 1 - seg(s0 + 0.6, s0 + 0.66)) });
+    if (s >= 0 && s < 0.9) { const k = easeInOutCubic(seg(0.25, 0.6)); return { page: k, ...hand(570 - 420 * k, k, 0) }; }
+    if (s >= 0.9 && s < 1.2) return { page: 1, a: 0 };
+    if (s >= 1.2 && s < 2.1) { const k = easeInOutCubic(seg(1.45, 1.8)); return { page: 1 - k, ...hand(150 + 420 * k, k, 1.2) }; }
+    return { page: 0, a: 0 };
+  }
+  const hands = [];
+  const handCv = $("#handCv"), hx = handCv.getContext("2d");
+  /** The glove lives above the phone (it can reach past the screen edge): map home units → stage. */
+  function drawHands(t, f) {
+    hx.setTransform(1, 0, 0, 1, 0, 0);
+    hx.clearRect(0, 0, W, H);
+    if (!hands.length) return;
+    const m = phoneMotion(t), hs = homeW.shake * 0.55, u = 399 / 720;
+    const ox = 1191 + m.x + Math.sin(f * 1.7) * hs, oy = 145 + m.y + Math.cos(f * 2.3) * hs * 0.6; // top-left of the screen
+    for (const h of hands) drawHand(hx, ox + h.x * u, oy + h.y * u, 0.6, h.a, h.press || 0, h.off || 0, !!h.top);
+  }
+  function renderHome(f, t) {
+    const k = c01((t - T_HOME) / HOME_FADE);
+    homeEl.style.visibility = k > 0 ? "" : "hidden";
+    // the app icons pop in one by one where the logo group was; the sky, clouds and pets stay
+    appEls.forEach((el, i) => {
+      const q = c01((t - T_HOME - 0.15 - i * 0.025) / 0.4);
+      el.style.opacity = c01(q * 2);
+      el.style.transform = q >= 1 ? "" : `scale(${0.55 + 0.45 * easeOutBack(q, 2.2)})`;
+    });
+    $("#dots").style.opacity = k;
+    if (T1) T1.layers({ logo: 1 - easeInOutCubic(k), pets: f < F_HOME });
+    const sw = swipeAt(t);
+    pagesEl.style.transform = `translateX(${-sw.page * 50}%)`;
+    dotEls.forEach((d, i) => d.classList.toggle("on", (sw.page > 0.5 ? 1 : 0) === i));
+    hc.setTransform(1, 0, 0, 1, 0, 0);
+    hc.clearRect(0, 0, homeCv.width, homeCv.height);
+    if (!SNAP || f < F_HOME) { homeW.shake = 0; hands.length = 0; return; }
+    if (!homeW.ready || f < homeW.f) homeReset();
+    while (homeW.f < f) homeStep();
+    const w = homeW;
+    if (w.giant) w.giant.draw(hc);
+    for (const p of w.pets) drawPetCv(hc, p, f);
+    for (const e of w.fx) {
+      const q = easeOutCubic((f - e.f0) / 60);
+      hc.globalAlpha = 1 - (f - e.f0) / 60; hc.font = "56px sans-serif"; hc.textAlign = "center";
+      hc.fillText(e.ch, e.x + e.dx * q, e.y - 90 * q);
+      hc.globalAlpha = 1;
+    }
+    // a pet held by the finger talks from the upper left: the glove comes in from the upper right
+    for (const p of w.pets) p.hold ? bubbleCv(hc, p.hold.px - 185, p.hold.py - 24, p.bub, f) : bubbleCv(hc, p.x, p.y - w.size * 1.02, p.bub, f);
+    const gi = w.giant;
+    if (gi) gi.hold ? bubbleCv(hc, gi.hold.px - 185, gi.hold.py - 24, gi.bub, f) : bubbleCv(hc, gi.x, gi.y - gi.h * 1.02, gi.bub, f);
+    // hands to draw this frame, in home-screen units (drawn over the phone by drawHands)
+    hands.length = 0;
+    if (sw.a > 0) hands.push(sw);
+    if (w.finger) hands.push(w.finger);
+    if (w.fingerOut && f - w.fingerOut.f0 < 18) { const q = (f - w.fingerOut.f0) / 18; hands.push({ x: w.fingerOut.x, y: w.fingerOut.y, a: 1 - q, off: easeInOutCubic(q) * 0.8, press: 1 - c01(q * 3), top: true }); }
   }
 
   // ---- the scene in the phone (trailer 1, portrait) ----
@@ -614,22 +1103,49 @@
       poll();
     });
   });
-  const sceneFrame = (t) => Math.max(0, Math.round((t - SCENE_T0) * FPS));
+  // Scene clock: 1× until WARP[0], then eases up to WARP_RATE× and back down by WARP[1].
+  const SCENE_SEC = new Float64Array(FRAMES + 2);
+  for (let f = 1; f < SCENE_SEC.length; f++) {
+    const t = f / FPS, ramp = (a) => c01((t - a) / 0.3);
+    const rate = t <= SCENE_T0 ? 0 : 1 + (WARP_RATE - 1) * Math.min(ramp(WARP[0]), 1 - ramp(WARP[1] - 0.3));
+    SCENE_SEC[f] = SCENE_SEC[f - 1] + rate / FPS;
+  }
+  const sceneFrame = (t) => Math.round(SCENE_SEC[clamp(Math.round(t * FPS), 0, FRAMES + 1)] * FPS);
+  /** Video time at which the scene reaches scene frame sf. */
+  function videoAt(sf) { for (let f = 0; f < SCENE_SEC.length; f++) if (SCENE_SEC[f] * FPS >= sf) return f / FPS; return DUR; }
+
+  // ---- camera ----
+  const camEl = $("#cam"), copyEl = $(".copy");
+  const PHONE_C = [1390.5, 568]; // centre of the phone on the stage
+  /** The camera pushes in until the phone sits in the middle of the frame. */
+  function camAt(t) {
+    const k = easeInOutCubic(c01((t - CAM[0]) / (CAM[1] - CAM[0]))), Z = 1 + (CAM_ZOOM - 1) * k;
+    return { k, Z, tx: k * (W / 2 - Z * PHONE_C[0]), ty: k * (H / 2 - Z * PHONE_C[1]) };
+  }
 
   // ---- render ----
   let frame = 0;
   function render(f) {
     const t = f / FPS;
     drawBackground(f);
+    const cam = camAt(t);
+    camEl.style.transform = cam.k > 0 ? `translate(${cam.tx}px, ${cam.ty}px) scale(${cam.Z})` : "";
+    bgCanvas.style.transform = cam.k > 0 ? `scale(${1 + 0.05 * cam.k})` : "";
+    // the copy, the cards and the pets around the phone fade out as the camera moves in
+    const keep = 1 - easeInOutCubic(c01((t - TEXT_FADE[0]) / (TEXT_FADE[1] - TEXT_FADE[0])));
+    copyEl.style.opacity = keep;
+    copyEl.style.visibility = keep > 0 ? "" : "hidden";
+    layer.style.opacity = keep;
     for (const r of reveals) setReveal(r.el, (t - r.at) / 0.9);
     renderRotator(t);
-    renderPhone(t);
-    popCard(fc1, t, FC1_T, 0.9, 0);
-    popCard(fc2, t, IMPACT_T + 1.1, 0.8, 2);
+    popCard(fc1, t, FC1_T, 0.9, 0, keep);
+    fc2.style.opacity = 0;
     renderPets(f);
-    renderButtons(t);
+    renderHome(f, t);
+    renderPhone(t, f);
+    drawHands(t, f);
     syncCssAnimations(t);
-    if (T1) T1.seek(sceneFrame(t));
+    if (T1) T1.seek(sceneFrame(t)); // keeps playing: its sky and clouds are the home screen's wallpaper
   }
 
   // ---- loop, controls ----
@@ -677,19 +1193,39 @@
     const imgs = [...$$("img")].map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; })));
     const t1 = await sceneReady;
     await Promise.all([fonts, petsLoaded, ...imgs]);
-    // when does the giant hit the floor in this take? sync the page's shake and hops to it
-    for (let f = 240; f < 900; f++) { t1.seek(f); if (t1.giant() && t1.giant().state === "rest") { IMPACT_T = SCENE_T0 + f / FPS; break; } }
+    // when does the giant hit the floor in this take? the page's shake, hops and the rest of the timeline follow it
+    for (let f = 240; f < 900; f++) { t1.seek(f); if (t1.giant() && t1.giant().state === "rest") { IMPACT_T = videoAt(f); break; } }
+    const els = t1.debug.elems, cloudId = els.findIndex((e) => e && e.kind === "cloud");
+    for (let x = 0; x < 720; x++) for (let y = 1000; y < 1600; y++) if (t1.debug.solid(x, y) === cloudId) { FLOOR_Y[x] = y; break; }
+    setTimes();
+    // the moment the home screen takes over: remember every pet and the giant to carry them across
+    t1.seek(sceneFrame(T_HOME));
+    const g = t1.giant();
+    SNAP = {
+      pets: t1.debug.raw().filter((p) => p.state !== "wait").map((p) => ({
+        skin: p.skin.name, state: p.state, act: p.act, x: p.x, y: p.y, vx: p.vx, vy: p.vy, dir: p.dir, rot: p.rot, side: p.side,
+        edgeClimb: p.edgeClimb, timer: p.timer, downSide: p.downSide, on: els[p.support] ? els[p.support].kind : null,
+        kn: p.kn && { started: p.kn.started, vx: p.kn.vx, vy0: p.kn.vy0, t: p.kn.t } })),
+      giant: g && g.state !== "inside" ? { x: g.x, y: g.y, dir: g.dir, state: g.state } : null,
+    };
     t1.seek(0);
     T1 = t1;
     measurePerches();
-    resetPets();
+    resetPage();
+    homeW.ready = false;
     if (qs.has("t")) frame = clamp(Math.round(parseFloat(qs.get("t")) * FPS), 0, FRAMES);
     window.trailer2 = {
       fps: FPS, frames: FRAMES, duration: DUR, get impact() { return IMPACT_T; },
+      get times() { return { home: T_HOME, swipe: T_SWIPE, grab1: T_GRAB1, grab2: T_GRAB2 }; },
       seek(f) { playing = false; frame = clamp(f | 0, 0, FRAMES); render(frame); },
       play() { playing = true; last = performance.now(); },
       pause() { playing = false; },
-      debug: { pets: () => pets.map((p) => ({ state: p.state, on: p.support, x: Math.round(p.x), y: Math.round(p.y) })), rects: () => rects, base: () => BASE },
+      debug: {
+        pets: () => pageW.pets.map((p) => ({ state: p.state, on: p.support, x: Math.round(p.x), y: Math.round(p.y) })),
+        home: () => ({ f: homeW.f, giant: homeW.giant && { state: homeW.giant.state, x: Math.round(homeW.giant.x), y: Math.round(homeW.giant.y) },
+          pets: homeW.pets.map((p) => ({ skin: p.skin.name, state: p.state, x: Math.round(p.x), y: Math.round(p.y) })) }),
+        snap: () => SNAP, rects: () => pageW.rects, base: () => BASE,
+      },
     };
     last = performance.now();
     requestAnimationFrame(tick);
