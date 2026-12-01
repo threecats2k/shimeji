@@ -182,7 +182,7 @@
  * Mooshi trailer 2: the landing-page hero as a 1920×1080 video scene, with trailer 1 (portrait
  * layout, ../trailer/?layout=phone) playing inside the iPhone.
  *
- * Story: hero copy + pets dropping in (homepage) → 3s the camera pushes in on the phone and the copy
+ * Story: hero copy + pets dropping in (homepage) → 4s the camera pushes in on the phone and the copy
  * fades → the giant pops out of the icon in the phone → the logo scene fades into a home screen,
  * the same pets and the giant drop onto it → swipe to page 2 and back (pets stay put) → a finger
  * picks up the giant, it kicks and is dropped → then another pet.
@@ -199,7 +199,7 @@
   "use strict";
   const qs = new URLSearchParams(location.search);
   const W = 1920, H = 1080, FPS = 60;
-  const DUR = Math.max(6, Math.min(120, parseFloat(qs.get("dur")) || 20));
+  const DUR = Math.max(6, Math.min(120, parseFloat(qs.get("dur")) || 22));
   const FRAMES = Math.round(DUR * FPS);
   const SEED = parseInt(qs.get("seed"), 10) || 1;
   const LANG = qs.get("lang") === "vi" ? "vi" : "en";
@@ -212,16 +212,16 @@
   const ROT_T0 = 3.2, ROT_EVERY = 2.4; // headline word changes
   const FC1_T = 1.8;             // "Daily gift" card pops
   let IMPACT_T = 8.3;            // the giant lands in the phone (measured from the scene on load)
-  const CAM = [3.0, 4.2], CAM_ZOOM = 1.12; // the camera pushes in on the phone
-  const TEXT_FADE = [3.0, 3.8];           // the copy, cards and page pets fade away
+  const CAM = [4.0, 5.2], CAM_ZOOM = 1.12; // the camera pushes in on the phone
+  const TEXT_FADE = [4.0, 4.8];           // the copy, cards and page pets fade away
   const HOME_FADE = 0.8;                  // logo scene → home screen crossfade
-  const WARP = [3.0, 5.0], WARP_RATE = 2.2; // the scene in the phone runs fast while the camera moves in: the giant is out by 5s
+  const WARP = [3.0, 5.0], WARP_RATE = 2.2; // the scene in the phone runs fast from 3s: the giant is out by 5s
   let T_HOME = 8.0, T_SWIPE = 10.2, T_GRAB1 = 12.5, T_GRAB2 = 15.8;
   function setTimes() {
     T_HOME = 8.0;                          // the logo group in the phone gives way to app icons
     T_SWIPE = T_HOME + HOME_FADE + 1.4;    // swipe to page 2 and back
-    T_GRAB1 = T_SWIPE + 2.3;               // a finger picks up the giant
-    T_GRAB2 = T_GRAB1 + 3.3;               // then another pet
+    T_GRAB1 = T_SWIPE + 3.1;               // a finger picks up the giant
+    T_GRAB2 = T_GRAB1 + 3.7;               // then another pet
     F_HOME = Math.round(T_HOME * FPS); F_DROP = F_HOME + Math.round(0.35 * FPS);
     F_G1 = Math.round(T_GRAB1 * FPS); F_G2 = Math.round(T_GRAB2 * FPS);
   }
@@ -419,6 +419,21 @@
   })));
   const PHRASES = I.phrases[LANG], OUCH = LANG === "vi" ? "choáng quá…" : "ouch…", HELD = LANG === "vi" ? "thả tớ xuống!" : "put me down!";
   const easeInOutCubic = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  const easeInOutSine = (x) => -(Math.cos(Math.PI * x) - 1) / 2;
+  const easeInCubic = (x) => x * x * x;
+  /**
+   * A body hanging from a moving pinch: a damped pendulum (length L) pushed by the pinch's sideways
+   * acceleration, plus a slow wriggle. Smooth by construction: no fixed wobble waves, no flips.
+   */
+  function swingStep(h, L, tt, wriggle, wf) {
+    const ax = h.px - 2 * h.lpx + h.llpx; // sideways acceleration of the pinch
+    h.llpx = h.lpx; h.lpx = h.px;
+    h.av += -(0.55 / L) * Math.sin(h.ang) - 0.3 * (ax / L) * Math.cos(h.ang) - 0.05 * h.av +
+      wriggle * Math.sin(tt * wf) * c01((tt - LIFT_F * 0.6) / 30);
+    h.ang = clamp(h.ang + h.av, -0.6, 0.6);
+    h.swing = (h.ang * 180) / Math.PI;
+  }
+  const newHold = (x, y, tx, ty, f0) => ({ x0: x, y0: y, tx, ty, f0, px: x, py: y, lpx: x, llpx: x, ang: 0, av: 0, swing: 0 });
 
   class Pet {
     constructor(w, x, y, skin) {
@@ -454,6 +469,7 @@
     }
     land(floor) {
       const impact = this.vy;
+      this.wasHeld = false;
       this.y = floor.top; this.vy = 0; this.support = floor.id;
       if (floor.id) this.localX = this.x - this.rect(floor.id).left;
       if (impact > 22) { this.state = "dizzy"; this.timer = 100; this.vx = 0; this.say(OUCH, 84); }
@@ -488,14 +504,14 @@
     grab(tx, ty) {
       const py = this.y - this.w.size * 0.92;
       this.state = "held"; this.support = null; this.vx = this.vy = 0;
-      this.hold = { x0: this.x, y0: py, tx, ty, f0: this.w.f, px: this.x, py, swing: 0 };
+      this.hold = newHold(this.x, py, tx, ty, this.w.f);
       this.say(HELD, 120);
     }
     release() {
       const h = this.hold;
-      this.hold = null;
+      this.hold = null; this.wasHeld = true;
       this.x = h.px; this.y = h.py + this.w.size * 0.92; this.rot = h.swing;
-      this.jump(0, 0);
+      this.jump(clamp(h.av * this.w.size * 0.5, -3, 3), 0); // keeps a little of the swing
     }
     step() {
       const w = this.w, S = w.size;
@@ -575,16 +591,15 @@
           if (--this.timer <= 0) { this.state = "idle"; this.timer = this.rand(20, 60); if (w.rng() < 0.45) this.say(OUCH, 70); }
           break;
         }
-        case "held": { // dangles from the finger, kicking: flips through poses and swings round the pinch
-          const h = this.hold, tt = w.f - h.f0, k = c01(tt / 30), e = easeInOutCubic(k);
+        case "held": { // hangs from the finger and swings like a pendulum, kicking between two poses
+          const h = this.hold, tt = w.f - h.f0, k = c01(tt / LIFT_F), e = easeInOutCubic(k);
           h.px = h.x0 + (h.tx - h.x0) * e;
-          h.py = h.y0 + (h.ty - h.y0) * e - Math.sin(k * Math.PI) * 40;
+          h.py = h.y0 + (h.ty - h.y0) * e - Math.sin(k * Math.PI) * 30;
           this.x = h.px; this.y = h.py + S * 0.92;
-          h.swing = (Math.sin(tt * 0.3) * 20 + Math.sin(tt * 1.3) * 7) * c01(tt / 20);
-          if (this.skin.full) this.frame = [this.skin.air, this.skin.dizzy, this.skin.roll[0], this.skin.roll[2]][((tt / 5) | 0) % 4];
-          else { this.frame = this.skin.stand; rot = Math.sin(tt * 1.1) * 14; }
-          if (tt % 40 === 20) this.dir *= -1;
-          sx = 1 + Math.sin(tt * 0.8) * 0.06; sy = 1 - Math.sin(tt * 0.8) * 0.06;
+          swingStep(h, S * 0.5, tt, 0.0018, 0.16);
+          if (this.skin.full) this.frame = ((tt / 14) | 0) % 2 ? this.skin.dizzy : this.skin.air;
+          else { this.frame = this.skin.stand; rot = Math.sin(tt * 0.16) * 5; }
+          sx = 0.97 + Math.sin(tt * 0.16) * 0.02; sy = 1.04 - Math.sin(tt * 0.16) * 0.02; // stretched a little by hanging
           break;
         }
         case "fall": {
@@ -598,6 +613,7 @@
           if (this.y < w.top + S && this.vy < 0) { this.y = w.top + S; this.vy = Math.abs(this.vy) * 0.3; }
           if (this.vx) this.dir = this.vx > 0 ? 1 : -1;
           this.rot += this.vx * 0.8;
+          if (!this.vx || this.wasHeld) this.rot *= 0.92; // let go: straighten up on the way down
           rot = this.rot;
           if (this.vy > 0) { const fl = this.landingFloor(this.x, prevY, this.y); if (fl) { this.rot = 0; this.land(fl); } }
           break;
@@ -664,14 +680,9 @@
     const w = pageW;
     w.f++;
     w.rects = perchRects(w.f / FPS);
-    if (w.f === 0) { // like the homepage: the first pet is already standing on the floor
-      const p = new Pet(w, W * 0.62, w.floorAt(0), PET_SKINS[0]);
-      p.state = "idle"; p.timer = 90; p.frame = p.skin.stand;
-      w.pets.push(p);
-    }
     const k = w.f - DROP_F0;
-    if (k >= 0 && k % DROP_EVERY === 0 && k / DROP_EVERY < N_PETS - 1) { // the rest drop in, one by one
-      const i = k / DROP_EVERY + 1;
+    if (k >= 0 && k % DROP_EVERY === 0 && k / DROP_EVERY < N_PETS) { // all of them drop in from the top, one by one
+      const i = k / DROP_EVERY;
       const p = new Pet(w, ((i + 0.45) / N_PETS) * W, -30 - (i % 3) * 36, PET_SKINS[i % PET_SKINS.length]);
       p.vx = p.rand(-3, 3);
       w.pets.push(p);
@@ -801,7 +812,7 @@
   const FLOOR_Y = new Float32Array(720).fill(1250); // cloud tops in the phone scene, sampled from trailer 1
   const homeW = { W: 720, floorAt: (x) => FLOOR_Y[clamp(x | 0, 0, 719)], size: 132, top: 100, walk: 2.2, roll: 4.5, climb: 1.3, G: 0.55, pets: [], fx: [], rects: [], f: -1, rng: null,
     giant: null, shake: 0, finger: null, fingerOut: null, second: null, ready: false };
-  const GIANT_HOLD = [360, 450], PET_HOLD = [360, 560], LIFT_F = 30, DANGLE_F = 120, APPROACH_F = 20, PRESS_F = 28;
+  const GIANT_HOLD = [360, 450], PET_HOLD = [360, 560], LIFT_F = 45, DANGLE_F = 120, APPROACH_F = 24, PRESS_F = 34;
   let SNAP = null; // trailer 1 at the moment the home screen takes over
   let F_HOME = 0, F_DROP = 0, F_G1 = 0, F_G2 = 0;
 
@@ -809,7 +820,7 @@
     constructor(w, s) {
       this.w = w; this.x = s.x; this.y = s.y; this.dir = s.dir || -1;
       this.h = 238; this.u = this.h / MooshiGiant.H; this.wd = 460 * this.u; // same size as in trailer 1
-      this.state = s.state === "rest" ? "rest" : "fall"; this.t = 0; this.sq = 0; this.sqv = 0; this.gq = 0; this.gv = 0; this.vy = 0;
+      this.state = s.state === "rest" ? "rest" : "fall"; this.t = 0; this.sq = 0; this.rot = 0; this.sqv = 0; this.gq = 0; this.gv = 0; this.vy = 0;
       this.bub = null; this.landF = -999; this.hold = null;
     }
     say(text, frames = 100) { this.bub = { text, f0: this.w.f, f1: this.w.f + frames }; }
@@ -818,6 +829,7 @@
       this.t++;
       this.sqv += -this.sq * 0.22; this.sqv *= 0.78; this.sq += this.sqv;
       this.gv += -this.gq * 0.16; this.gv *= 0.9; this.gq += this.gv;
+      if (this.state !== "held") this.rot *= 0.9; // straighten up after being let go
       if (this.state === "fall") {
         this.vy = Math.min(this.vy + 0.7, 40); this.y += this.vy;
         const fy = w.floorAt(this.x);
@@ -825,10 +837,10 @@
       } else if (this.state === "held") {
         const h = this.hold, tt = w.f - h.f0, k = c01(tt / LIFT_F), e = easeInOutCubic(k);
         h.px = h.x0 + (h.tx - h.x0) * e;
-        h.py = h.y0 + (h.ty - h.y0) * e - Math.sin(k * Math.PI) * 50;
-        h.swing = (Math.sin(tt * 0.22) * 16 + Math.sin(tt * 1.1) * 5) * c01(tt / 20);
+        h.py = h.y0 + (h.ty - h.y0) * e - Math.sin(k * Math.PI) * 36;
+        swingStep(h, this.h * 0.5, tt, 0.00085, 0.12);
         this.x = h.px; this.y = h.py + this.h * 0.95;
-        if (tt % 18 === 0) this.gv += 0.18; // the gift bounces about as it kicks
+        if (tt % 30 === 0) this.gv += 0.1; // the gift bounces a little as it kicks
       }
     }
     thud(v) {
@@ -847,19 +859,19 @@
     grab(tx, ty) {
       const py = this.y - this.h * 0.95;
       this.state = "held";
-      this.hold = { x0: this.x, y0: py, tx, ty, f0: this.w.f, px: this.x, py, swing: 0 };
+      this.hold = newHold(this.x, py, tx, ty, this.w.f);
       this.say(HELD, 130);
     }
-    release() { const h = this.hold; this.hold = null; this.y = h.py + this.h * 0.95; this.state = "fall"; this.vy = 0; }
+    release() { const h = this.hold; this.hold = null; this.y = h.py + this.h * 0.95; this.rot = h.swing; this.state = "fall"; this.vy = 0; }
     pose() {
       const w = this.w, P = { eyes: "open", mouth: "w", hat: Math.sin(this.t * 0.05) * 0.06, tail: 0, feet: "sit", ph: 0, wave: 0, t: this.t, gq: this.gq, gv: this.gv };
       if (this.state === "held") { // kicking and flailing
-        const tt = w.f - this.hold.f0;
-        P.eyes = ((tt / 9) | 0) % 2 ? "squint" : "wow"; P.mouth = "o";
-        P.feet = ((tt / 14) | 0) % 2 ? "walk" : "air"; P.ph = tt * 0.7;
-        P.wave = 0.55 + 0.45 * Math.sin(tt * 0.55);
-        P.hat = -this.hold.swing * 0.02 + Math.sin(tt * 0.35) * 0.35;
-        P.tail = Math.sin(tt * 0.45) * 0.5;
+        const tt = w.f - this.hold.f0, h = this.hold;
+        P.eyes = ((tt / 24) | 0) % 2 ? "squint" : "wow"; P.mouth = "o";
+        P.feet = "walk"; P.ph = tt * 0.3;                 // legs pedal in the air
+        P.wave = 0.5 + 0.5 * Math.sin(tt * 0.2);          // the free paw waves, slowly
+        P.hat = -h.ang * 0.9 + Math.sin(tt * 0.12) * 0.12; // hat tip and scarf trail the swing
+        P.tail = -h.ang * 0.7 + Math.sin(tt * 0.1) * 0.15;
       } else if (this.state === "fall") { P.eyes = "wow"; P.mouth = "o"; P.feet = "air"; P.hat = 0.5; P.tail = -0.6; }
       else {
         if (w.f - this.landF < 24) { P.eyes = "squint"; P.mouth = "o"; }
@@ -887,6 +899,7 @@
       ctx.save();
       ctx.translate(this.x, this.y);
       ctx.scale(sx * (1 + q * 0.5), sy * (1 - q));
+      if (this.rot) { ctx.translate(0, -this.h * 0.4); ctx.rotate((this.rot * Math.PI) / 180); ctx.translate(0, this.h * 0.4); }
       ctx.scale(this.dir > 0 ? -this.u : this.u, this.u);
       MooshiGiant.draw(ctx, P);
       ctx.restore();
@@ -950,15 +963,16 @@
   function fingerScript(w, who, g, hold) {
     if (!who) return;
     const pinch = who.hold ? [who.hold.px, who.hold.py] : [who.x, who.y - (who.h ? who.h * 0.95 : w.size * 0.92)];
-    if (g >= 0 && g < PRESS_F) w.finger = { x: pinch[0], y: pinch[1], a: c01(g / 6), off: 1 - easeOutCubic(c01(g / APPROACH_F)), press: c01((g - APPROACH_F) / 6), top: true };
+    if (g >= 0 && g < PRESS_F) w.finger = { x: pinch[0], y: pinch[1], a: c01(g / 8), off: 1 - easeOutCubic(c01(g / APPROACH_F)), press: easeOutCubic(c01((g - APPROACH_F) / 8)), side: true };
+    if (g >= 0 && g < PRESS_F) w.fingerWho = who;
     if (g === PRESS_F) who.grab(hold[0], hold[1]);
-    if (g >= PRESS_F && who.state === "held") w.finger = { x: who.hold.px, y: who.hold.py, a: 1, off: 0, press: 1, top: true };
-    if (g === PRESS_F + LIFT_F + DANGLE_F && who.state === "held") { w.fingerOut = { x: who.hold.px, y: who.hold.py, f0: w.f }; who.release(); }
+    if (g >= PRESS_F && who.state === "held") { w.finger = { x: who.hold.px, y: who.hold.py, a: 1, off: 0, press: 1, side: true }; w.fingerWho = who; }
+    if (g === PRESS_F + LIFT_F + DANGLE_F && who.state === "held") { w.fingerOut = { x: who.hold.px, y: who.hold.py, f0: w.f, who }; who.release(); }
   }
   function homeStep() {
     const w = homeW;
     w.f++;
-    w.finger = null;
+    w.finger = null; w.fingerWho = null;
     if (w.f === F_DROP) for (const p of w.pets) if (p.state === "frozen") { p.state = "fall"; p.vx = 0; p.vy = 0; } // the logo is gone
     fingerScript(w, w.giant, w.f - F_G1, GIANT_HOLD);
     if (w.f === F_G2) w.second = pickSecond(w);
@@ -1018,32 +1032,45 @@
   // The hand is the picture supplied for the trailer (assets/hand.png, background cut away).
   const HAND = img("assets/hand.png"), HAND_TIP = [24, 7]; // fingertip in the picture
   /**
-   * Hand with its fingertip at (x, y). From below (swipes) it is drawn as in the picture, finger up and
-   * to the left; from above (picking pets up) it is flipped upside down, so a pet hanging under the
-   * fingertip isn't covered. press 0..1 pushes it in; off 0..1 slides it away (coming in / lifting off).
+   * Hand with its fingertip at (x, y). For swipes it is drawn as in the picture (finger up and to the
+   * left, coming from the lower right). For picking a pet up (side) it is turned so the finger lies
+   * almost flat, pointing left onto the pet's head from the right: the hand sits beside the pet and
+   * covers little of it. press 0..1 pushes it in; off 0..1 slides it away (coming in / lifting off).
    */
-  function drawHand(ctx, x, y, k, a, press = 0, off = 0, top = false) {
+  const HAND_SIDE_TURN = -0.72; // radians: the picture's finger (up-left) turned to point left, a touch down
+  function drawHand(ctx, x, y, k, a, press = 0, off = 0, side = false) {
     if (!(a > 0) || !HAND.naturalWidth) return;
-    const s = k * (1 - 0.07 * press), sy = top ? -1 : 1;
+    const s = k * (1 - 0.07 * press);
     ctx.save();
     ctx.globalAlpha = a;
     ctx.shadowColor = "rgba(60,15,110,0.3)"; ctx.shadowBlur = 18; ctx.shadowOffsetX = 8; ctx.shadowOffsetY = 12;
-    ctx.translate(x + off * 300 * k, y + sy * off * 360 * k);
-    ctx.scale(s, s * sy);
+    if (side) { ctx.translate(x + off * 380 * k, y - off * 40 * k); ctx.rotate(HAND_SIDE_TURN); }
+    else ctx.translate(x + off * 300 * k, y + off * 360 * k);
+    ctx.scale(s, s);
     ctx.drawImage(HAND, -HAND_TIP[0], -HAND_TIP[1]);
     ctx.restore();
   }
   /** Home screen swipe: to page 2 (finger drags right to left), a beat, then back. Pure function of t. */
   function swipeAt(t) {
     const s = t - T_SWIPE, seg = (a, b) => c01((s - a) / (b - a));
-    const hand = (x, k, s0) => ({ x, y: 760, a: Math.min(seg(s0, s0 + 0.12), 1 - seg(s0 + 0.6, s0 + 0.78)),
-      off: seg(s0 + 0.6, s0 + 0.78) * 0.8 + (1 - easeOutCubic(seg(s0, s0 + 0.2))), press: Math.min(seg(s0 + 0.18, s0 + 0.26), 1 - seg(s0 + 0.6, s0 + 0.66)) });
-    if (s >= 0 && s < 0.9) { const k = easeInOutCubic(seg(0.25, 0.6)); return { page: k, ...hand(570 - 420 * k, k, 0) }; }
-    if (s >= 0.9 && s < 1.2) return { page: 1, a: 0 };
-    if (s >= 1.2 && s < 2.1) { const k = easeInOutCubic(seg(1.45, 1.8)); return { page: 1 - k, ...hand(150 + 420 * k, k, 1.2) }; }
+    // one swipe: the hand glides in (0–0.3s), presses (0.25–0.35), drags (0.35–0.85), lifts off (0.85–1.15);
+    // the page follows the finger, then eases the last bit into place after the finger lets go, like iOS
+    const one = (s0, x0, x1) => {
+      const drag = easeInOutSine(seg(s0 + 0.35, s0 + 0.85));
+      return {
+        x: x0 + (x1 - x0) * drag, y: 760,
+        page: drag * 0.85 + 0.15 * easeOutCubic(seg(s0 + 0.8, s0 + 1.1)),
+        a: Math.min(seg(s0, s0 + 0.15), 1 - seg(s0 + 0.95, s0 + 1.15)),
+        off: 1 - easeOutCubic(seg(s0, s0 + 0.3)) + easeInCubic(seg(s0 + 0.85, s0 + 1.15)) * 0.7,
+        press: Math.min(easeOutCubic(seg(s0 + 0.25, s0 + 0.35)), 1 - seg(s0 + 0.85, s0 + 0.95)),
+      };
+    };
+    if (s >= 0 && s < 1.2) return one(0, 560, 160);
+    if (s >= 1.2 && s < 1.6) return { page: 1, a: 0 };
+    if (s >= 1.6 && s < 2.8) { const h = one(1.6, 160, 560); return { ...h, page: 1 - h.page }; }
     return { page: 0, a: 0 };
   }
-  const hands = [];
+  const hands = [], front = [];
   const handCv = $("#handCv"), hx = handCv.getContext("2d");
   /** The glove lives above the phone (it can reach past the screen edge): map home units → stage. */
   function drawHands(t, f) {
@@ -1052,7 +1079,24 @@
     if (!hands.length) return;
     const m = phoneMotion(t), hs = homeW.shake * 0.55, u = 399 / 720;
     const ox = 1191 + m.x + Math.sin(f * 1.7) * hs, oy = 145 + m.y + Math.cos(f * 2.3) * hs * 0.6; // top-left of the screen
-    for (const h of hands) drawHand(hx, ox + h.x * u, oy + h.y * u, 0.6, h.a, h.press || 0, h.off || 0, !!h.top);
+    // the pet the finger is on, in home-screen units; the hand is drawn over it, like a real touch
+    if (front.length) {
+      hx.save();
+      hx.translate(ox, oy); hx.scale(u, u);
+      for (const e of front) e === homeW.giant ? e.draw(hx) : drawPetCv(hx, e, f);
+      hx.restore();
+    }
+    for (const h of hands) drawHand(hx, ox + h.x * u, oy + h.y * u, 0.6, h.a, h.press || 0, h.off || 0, !!h.side);
+    if (!front.length) return;
+    // its speech bubble, up and to the left of the finger (the hand lies to the right)
+    hx.save();
+    hx.translate(ox, oy); hx.scale(u, u);
+    for (const e of front) {
+      const h = e.hold;
+      if (h) bubbleCv(hx, h.px - 70, h.py - 40, e.bub, f);
+      else bubbleCv(hx, e.x, e.y - (e === homeW.giant ? e.h : homeW.size) * 1.02, e.bub, f);
+    }
+    hx.restore();
   }
   function renderHome(f, t) {
     const k = c01((t - T_HOME) / HOME_FADE);
@@ -1070,27 +1114,30 @@
     dotEls.forEach((d, i) => d.classList.toggle("on", (sw.page > 0.5 ? 1 : 0) === i));
     hc.setTransform(1, 0, 0, 1, 0, 0);
     hc.clearRect(0, 0, homeCv.width, homeCv.height);
-    if (!SNAP || f < F_HOME) { homeW.shake = 0; hands.length = 0; return; }
+    if (!SNAP || f < F_HOME) { homeW.shake = 0; hands.length = 0; front.length = 0; return; }
     if (!homeW.ready || f < homeW.f) homeReset();
     while (homeW.f < f) homeStep();
     const w = homeW;
-    if (w.giant) w.giant.draw(hc);
-    for (const p of w.pets) drawPetCv(hc, p, f);
+    // whoever the finger is on is drawn over the hand (drawHands), as if held from behind
+    front.length = 0;
+    if (w.fingerWho) front.push(w.fingerWho);
+    if (w.fingerOut && f - w.fingerOut.f0 < 24 && w.fingerOut.who !== w.fingerWho) front.push(w.fingerOut.who);
+    if (w.giant && !front.includes(w.giant)) w.giant.draw(hc);
+    for (const p of w.pets) if (!front.includes(p)) drawPetCv(hc, p, f);
     for (const e of w.fx) {
       const q = easeOutCubic((f - e.f0) / 60);
       hc.globalAlpha = 1 - (f - e.f0) / 60; hc.font = "56px sans-serif"; hc.textAlign = "center";
       hc.fillText(e.ch, e.x + e.dx * q, e.y - 90 * q);
       hc.globalAlpha = 1;
     }
-    // a pet held by the finger talks from the upper left: the glove comes in from the upper right
-    for (const p of w.pets) p.hold ? bubbleCv(hc, p.hold.px - 185, p.hold.py - 24, p.bub, f) : bubbleCv(hc, p.x, p.y - w.size * 1.02, p.bub, f);
+    for (const p of w.pets) if (!front.includes(p)) bubbleCv(hc, p.x, p.y - w.size * 1.02, p.bub, f);
     const gi = w.giant;
-    if (gi) gi.hold ? bubbleCv(hc, gi.hold.px - 185, gi.hold.py - 24, gi.bub, f) : bubbleCv(hc, gi.x, gi.y - gi.h * 1.02, gi.bub, f);
+    if (gi && !front.includes(gi)) bubbleCv(hc, gi.x, gi.y - gi.h * 1.02, gi.bub, f);
     // hands to draw this frame, in home-screen units (drawn over the phone by drawHands)
     hands.length = 0;
     if (sw.a > 0) hands.push(sw);
     if (w.finger) hands.push(w.finger);
-    if (w.fingerOut && f - w.fingerOut.f0 < 18) { const q = (f - w.fingerOut.f0) / 18; hands.push({ x: w.fingerOut.x, y: w.fingerOut.y, a: 1 - q, off: easeInOutCubic(q) * 0.8, press: 1 - c01(q * 3), top: true }); }
+    if (w.fingerOut && f - w.fingerOut.f0 < 24) { const q = (f - w.fingerOut.f0) / 24; hands.push({ x: w.fingerOut.x, y: w.fingerOut.y, a: 1 - q, off: easeInOutCubic(q) * 0.8, press: 1 - c01(q * 3), side: true }); }
   }
 
   // ---- the scene in the phone (trailer 1, portrait) ----
@@ -1223,7 +1270,8 @@
       debug: {
         pets: () => pageW.pets.map((p) => ({ state: p.state, on: p.support, x: Math.round(p.x), y: Math.round(p.y) })),
         home: () => ({ f: homeW.f, giant: homeW.giant && { state: homeW.giant.state, x: Math.round(homeW.giant.x), y: Math.round(homeW.giant.y) },
-          pets: homeW.pets.map((p) => ({ skin: p.skin.name, state: p.state, x: Math.round(p.x), y: Math.round(p.y) })) }),
+          pets: homeW.pets.map((p) => ({ skin: p.skin.name, state: p.state, x: Math.round(p.x), y: Math.round(p.y), swing: p.hold ? p.hold.swing : null, frame: p.frame, rot: p.pose.rot, dir: p.dir })),
+          giantSwing: homeW.giant && homeW.giant.hold ? homeW.giant.hold.swing : null, giantRot: homeW.giant ? homeW.giant.rot : 0 }),
         snap: () => SNAP, rects: () => pageW.rects, base: () => BASE,
       },
     };
