@@ -1,0 +1,1283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mooshi — Play Store trailer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&display=block" rel="stylesheet" />
+<style>
+  html, body { margin: 0; height: 100%; background: #0d0b14; overflow: hidden; }
+  #c { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  #hud {
+    position: fixed; left: 12px; bottom: 12px; max-width: calc(100vw - 48px);
+    font: 12px/1.5 ui-monospace, Menlo, monospace; color: #fff;
+    background: rgba(0, 0, 0, 0.6); padding: 8px 12px; border-radius: 10px; user-select: none;
+  }
+  #hud b { color: #ffd76a; font-weight: 600; }
+  #hud.rec b.r { color: #ff5d7a; }
+  body.nohud #hud { display: none; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; color: #fff; font: 16px system-ui; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="loading">Loading…</div>
+<div id="hud"></div>
+<script>
+/*
+ * Mooshi Play Store trailer — logo scene with pets raining down, then playing around it.
+ *
+ * Everything is drawn on one 1920×1080 canvas with a fixed 60 fps simulation and a seeded RNG,
+ * so a seed always replays the exact same take.
+ *
+ * Collision is pixel-based: the icon, each title letter, the ribbon and the cloud bank are
+ * rasterised once into an id mask, so pets land on the real curves of the letters and cling
+ * to the real sides of the icon and letters. The screen sides are climbable walls too.
+ *
+ * Drop-in ("directed random"): every pet gets a goal (icon top, icon side, letter top, letter
+ * side, ribbon end, cloud). The planner tries random drop points and angles, simulates the
+ * fall against the mask, and keeps the first one that ends on that goal.
+ *
+ * After landing the pets roam like the landing page: walk, sit, roll, step off ledges, climb
+ * walls and screen sides, and jump between the floor, the ribbon, the letters and the icon.
+ * Every jump is simulated before it is taken, so it always lands where it aims.
+ *
+ * This is the opening of a longer video, so there is no end card: pets just keep playing.
+ *
+ * URL params: ?seed=123  ?dur=30 (seconds)  ?hud=0  ?loop=1  ?autoplay=0  ?frame=N
+ * Keys: Space play/pause · R restart · N new seed · V record video · H HUD · ←/→ step frame
+ */
+(() => {
+  "use strict";
+
+  // ---------- helpers ----------
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const c01 = (v) => clamp(v, 0, 1);
+  const easeOutBack = (x, s = 1.70158) => 1 + (s + 1) * Math.pow(x - 1, 3) + s * Math.pow(x - 1, 2);
+  const easeOutCubic = (x) => 1 - Math.pow(1 - x, 3);
+  const mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function star4(ctx, x, y, r) {
+    const k = r * 0.2;
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    ctx.quadraticCurveTo(x + k, y - k, x + r, y);
+    ctx.quadraticCurveTo(x + k, y + k, x, y + r);
+    ctx.quadraticCurveTo(x - k, y + k, x - r, y);
+    ctx.quadraticCurveTo(x - k, y - k, x, y - r);
+    ctx.closePath();
+  }
+
+  // ---------- config ----------
+  const qs = new URLSearchParams(location.search);
+  const W = 1920, H = 1080, FPS = 60;
+  const DUR_S = clamp(parseFloat(qs.get("dur")) || 30, 8, 180);
+  const DURATION = Math.round(DUR_S * FPS);
+  const PET_START = Math.round(1.9 * FPS);
+  const PARTY_AT = 9 * FPS, PARTY_EVERY = 12 * FPS; // waves of hops: 9s, 21s, 33s…
+  const S = 156;              // pet draw size (px)
+  const HW = S * 0.27;        // pet half body width for collision
+  const WALL_LO = 0.3, WALL_HI = 0.55; // side probes, as a fraction of S above the feet
+  const G = 0.55;             // gravity px/frame²
+  const VMAX = 38;
+  const SPR = "../assets/sprites/";
+  const FONT = 'Fredoka, "Arial Rounded MT Bold", "Nunito", sans-serif';
+  const PHRASES = ["hi!", "Mooshi!", "yay!", "hehe", "boop!", "♥"];
+
+  // Layout follows the reference artwork (1536×864 scaled to 1920×1080), with a little more
+  // room between icon and title so standing pets don't cover the icon.
+  const ICON_BOX = { x: 960 - 150, y: 180, w: 300, h: 300, r: 70, border: 12 };
+  const TITLE = "Mooshi", TITLE_TARGET_W = 455, TITLE_BASE = 718;
+  const RIB_TEXT = "Shimeji Screen Pets", RIB_TARGET_W = 468;
+  const RB = { cx: 960, cy: 806, hw: 0, h: 76, arch: 10, tailIn: 46, tailOut: 46, tailDy: 22, notch: 22, droop: 8 };
+
+  let seed = parseInt(qs.get("seed"), 10);
+  if (!Number.isFinite(seed)) seed = (Math.random() * 1e6) | 0;
+  const LOOP = qs.get("loop") === "1";
+  if (qs.get("hud") === "0") document.body.classList.add("nohud");
+
+  const canvas = document.getElementById("c");
+  canvas.width = W; canvas.height = H;
+  const g = canvas.getContext("2d");
+
+  // ---------- assets ----------
+  const loads = [];
+  const imgCache = new Map();
+  function img(src) {
+    if (imgCache.has(src)) return imgCache.get(src);
+    const i = new Image();
+    loads.push(new Promise((res) => { i.onload = res; i.onerror = () => { console.warn("missing", src); res(); }; }));
+    i.src = src;
+    imgCache.set(src, i);
+    return i;
+  }
+  const FULL = ["mooshi", "fox", "raccoon", "corgi", "husky", "tabby", "pom", "cat", "fold"];
+  const STILL = ["noel", "bee", "dino", "wizard", "berry", "bunny", "sailor", "tet"];
+  function fullSkin(n) {
+    const p = SPR + "skins/" + n + "/";
+    const L = (k) => img(p + k + ".webp");
+    const stand = L("stand"), air = L("air");
+    return {
+      name: n, full: true, stand, air, sit: L("sit"), dizzy: L("dizzy"), climb: L("climb"),
+      walk: [stand, L("w1"), stand, L("w2")], roll: [L("t1"), air, L("t2"), L("t3")],
+    };
+  }
+  function stillSkin(n) {
+    const s = img(SPR + "skins/" + n + "/stand.webp");
+    return { name: n, full: false, stand: s, sit: s, air: s, dizzy: s, climb: s, walk: [s], roll: [s] };
+  }
+  const SKINS_FULL = FULL.map(fullSkin);
+  const SKINS_STILL = STILL.map(stillSkin);
+  const ICON = img("icon.png");
+  const STAR = img(SPR + "dizzy_star.webp");
+
+  // ---------- scene elements ----------
+  const elems = [null]; // index = id in the collision mask
+  function addElem(o) {
+    o.id = elems.length; o.spring = 0; o.v = 0; o.off = 0;
+    o.kick = function (a) { this.v += a; };
+    elems.push(o);
+    return o;
+  }
+
+  // Background (static) -------------------------------------------------------
+  let bgCanvas, cloudCanvas, sparkles = [], starSprite;
+  function cloudPuff(ctx, x, cy, r, inner, outer) {
+    const gr = ctx.createRadialGradient(x - r * 0.25, cy - r * 0.45, r * 0.1, x, cy, r);
+    gr.addColorStop(0, inner);
+    gr.addColorStop(1, outer);
+    ctx.fillStyle = gr;
+    ctx.beginPath(); ctx.arc(x, cy, r, 0, Math.PI * 2); ctx.fill();
+  }
+  function buildBackground() {
+    bgCanvas = mk(W, H);
+    const b = bgCanvas.getContext("2d");
+    b.fillStyle = "#e9dcfb";
+    b.fillRect(0, 0, W, H);
+    const blobs = [
+      [180, 120, 950, "rgba(130,238,240,0.95)"],
+      [620, 60, 700, "rgba(170,215,255,0.65)"],
+      [1750, 90, 950, "rgba(244,186,236,0.80)"],
+      [1560, 820, 760, "rgba(255,240,165,0.85)"],
+      [330, 860, 760, "rgba(250,190,228,0.70)"],
+      [980, 520, 620, "rgba(240,222,255,0.60)"],
+      [1250, 380, 520, "rgba(250,205,240,0.45)"],
+    ];
+    for (const [x, y, r, col] of blobs) {
+      const gr = b.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, col);
+      gr.addColorStop(1, col.replace(/[\d.]+\)$/, "0)"));
+      b.fillStyle = gr;
+      b.fillRect(0, 0, W, H);
+    }
+    const r = mulberry32(99);
+    for (let i = 0; i < 140; i++) {
+      b.fillStyle = `rgba(255,255,255,${0.25 + r() * 0.5})`;
+      b.beginPath(); b.arc(r() * W, r() * H * 0.8, 0.8 + r() * 1.8, 0, 7); b.fill();
+    }
+    const back = mk(W, H), k = back.getContext("2d");
+    const rc = mulberry32(7);
+    for (let x = -80; x < W + 120; x += 105 + rc() * 40) {
+      const rr = 110 + rc() * 70, cy = H - 30 + rc() * 40;
+      cloudPuff(k, x, cy, rr, "rgba(255,236,248,0.95)", "rgba(246,210,238,0.9)");
+    }
+    b.save(); b.filter = "blur(3px)"; b.globalAlpha = 0.85; b.drawImage(back, 0, -40); b.restore();
+
+    cloudCanvas = mk(W, H);
+    const cc = cloudCanvas.getContext("2d");
+    const rf = mulberry32(11);
+    for (let x = -60; x < W + 120; x += 95 + rf() * 50) {
+      const rr = 125 + rf() * 60, cy = H + 52 + rf() * 26;
+      cloudPuff(cc, x, cy, rr, "#ffffff", "rgba(252,228,246,1)");
+    }
+
+    const rs = mulberry32(5);
+    for (let i = 0; i < 46; i++) {
+      sparkles.push({ x: rs() * W, y: rs() * H * 0.78, r: 6 + rs() * 16, ph: rs() * 6.28, sp: 0.03 + rs() * 0.05 });
+    }
+    starSprite = mk(96, 96);
+    const s = starSprite.getContext("2d");
+    s.shadowColor = "rgba(255,255,255,0.95)"; s.shadowBlur = 14;
+    s.fillStyle = "#fff"; star4(s, 48, 48, 30); s.fill();
+  }
+
+  // Icon ------------------------------------------------------------------------
+  let iconElem;
+  function buildIcon() {
+    iconElem = addElem({
+      kind: "icon", name: "icon",
+      shape(ctx) { roundRect(ctx, ICON_BOX.x, ICON_BOX.y, ICON_BOX.w, ICON_BOX.h, ICON_BOX.r); ctx.fill(); },
+    });
+    const o = 60;
+    const c = mk(ICON_BOX.w + o * 2, ICON_BOX.h + o * 2);
+    const k = c.getContext("2d");
+    k.save();
+    k.shadowColor = "rgba(150,110,220,0.40)"; k.shadowBlur = 40; k.shadowOffsetY = 16;
+    k.fillStyle = "#fff";
+    roundRect(k, o, o, ICON_BOX.w, ICON_BOX.h, ICON_BOX.r); k.fill();
+    k.restore();
+    const b = ICON_BOX.border;
+    k.save();
+    roundRect(k, o + b, o + b, ICON_BOX.w - 2 * b, ICON_BOX.h - 2 * b, ICON_BOX.r - b);
+    k.clip();
+    k.drawImage(ICON, o + b, o + b, ICON_BOX.w - 2 * b, ICON_BOX.h - 2 * b);
+    const gl = k.createLinearGradient(0, o, 0, o + ICON_BOX.h * 0.5);
+    gl.addColorStop(0, "rgba(255,255,255,0.22)"); gl.addColorStop(1, "rgba(255,255,255,0)");
+    k.fillStyle = gl; k.fillRect(o, o, ICON_BOX.w, ICON_BOX.h * 0.5);
+    k.restore();
+    iconElem.canvas = c; iconElem.pad = o;
+  }
+
+  // Title: glossy "jelly" letters ---------------------------------------------------
+  const letters = [];
+  let TITLE_FS = 150, TITLE_OUT = 32;
+  /** Part of `shape` left uncovered when the shape is shifted by (dx, dy), tinted `color`. */
+  function rim(shape, dx, dy, color) {
+    const t = mk(shape.width, shape.height), k = t.getContext("2d");
+    k.drawImage(shape, 0, 0);
+    k.globalCompositeOperation = "destination-out";
+    k.drawImage(shape, dx, dy);
+    k.globalCompositeOperation = "source-in";
+    k.fillStyle = color; k.fillRect(0, 0, t.width, t.height);
+    return t;
+  }
+  /** Make every enclosed transparent area (letter counters) opaque white. */
+  function fillHoles(c) {
+    const k = c.getContext("2d"), w = c.width, h = c.height;
+    const im = k.getImageData(0, 0, w, h), d = im.data;
+    const seen = new Uint8Array(w * h), stack = [];
+    const push = (i) => { if (!seen[i] && d[i * 4 + 3] < 128) { seen[i] = 1; stack.push(i); } };
+    for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+    for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+    while (stack.length) {
+      const i = stack.pop(), x = i % w;
+      if (x > 0) push(i - 1);
+      if (x < w - 1) push(i + 1);
+      if (i >= w) push(i - w);
+      if (i < w * (h - 1)) push(i + w);
+    }
+    for (let i = 0; i < w * h; i++) if (!seen[i]) { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = d[i * 4 + 3] = 255; }
+    k.putImageData(im, 0, 0);
+  }
+  function buildTitle() {
+    const m = mk(10, 10).getContext("2d");
+    m.font = `700 100px ${FONT}`;
+    const w100 = [...TITLE].reduce((a, ch) => a + m.measureText(ch).width, 0);
+    const FS = (TITLE_FS = Math.round((100 * TITLE_TARGET_W) / w100));
+    const PUFF = FS * 0.025;                // fatten the glyphs a little, like the reference
+    const OUT = (TITLE_OUT = PUFF + FS * 0.13); // white outline
+    const font = `700 ${FS}px ${FONT}`;
+    m.font = font;
+    const track = -FS * 0.012;
+    const widths = [...TITLE].map((ch) => m.measureText(ch).width);
+    const total = widths.reduce((a, b) => a + b, 0) + track * (TITLE.length - 1);
+    let x = 960 - total / 2;
+    const wordL = x, wordR = x + total;
+    [...TITLE].forEach((ch, i) => {
+      const w = widths[i];
+      const cx = x + w / 2;
+      const cw = Math.ceil(w + OUT * 2 + 80), chh = Math.ceil(FS * 1.6);
+      const ox = cw / 2, oy = Math.round(FS * 1.2);
+      // solid glyph (fill + puff)
+      const shape = mk(cw, chh), sk = shape.getContext("2d");
+      sk.font = font; sk.textAlign = "center"; sk.lineJoin = "round";
+      sk.fillStyle = sk.strokeStyle = "#000"; sk.lineWidth = PUFF;
+      sk.fillText(ch, ox, oy); sk.strokeText(ch, ox, oy);
+
+      const c = mk(cw, chh), k = c.getContext("2d");
+      k.drawImage(shape, 0, 0);
+      k.globalCompositeOperation = "source-in";
+      const gr = k.createLinearGradient(ox - (cx - wordL), 0, ox + (wordR - cx), 0);
+      gr.addColorStop(0, "#a89bf6"); gr.addColorStop(0.5, "#95a2f6"); gr.addColorStop(1, "#86c1f5");
+      k.fillStyle = gr; k.fillRect(0, 0, cw, chh);
+      k.globalCompositeOperation = "source-atop";
+      const v = k.createLinearGradient(0, oy - FS * 0.78, 0, oy + PUFF);
+      v.addColorStop(0, "rgba(255,255,255,0.2)"); v.addColorStop(0.45, "rgba(255,255,255,0)");
+      v.addColorStop(1, "rgba(70,72,200,0.20)");
+      k.fillStyle = v; k.fillRect(0, 0, cw, chh);
+      // soft inner shade on the bottom-right, soft light rim on the top-left
+      k.filter = `blur(${FS * 0.035}px)`;
+      k.drawImage(rim(shape, -FS * 0.035, -FS * 0.055, "rgba(86,92,214,0.55)"), 0, 0);
+      k.filter = `blur(${FS * 0.02}px)`;
+      k.drawImage(rim(shape, FS * 0.025, FS * 0.04, "rgba(255,255,255,0.4)"), 0, 0);
+      k.filter = "none";
+      // specular capsules on the top of each bump of the glyph
+      const sd = sk.getImageData(0, 0, cw, chh).data;
+      const top = new Array(cw).fill(Infinity);
+      for (let xx = 0; xx < cw; xx++) {
+        for (let yy = 0; yy < chh; yy++) if (sd[(yy * cw + xx) * 4 + 3] > 128) { top[xx] = yy; break; }
+      }
+      const R = Math.round(FS * 0.14);
+      let lastX = -1e9;
+      for (let xx = R; xx < cw - R; xx++) {
+        if (top[xx] === Infinity) continue;
+        let isMin = true;
+        for (let d = -R; d <= R && isMin; d++) if (top[xx + d] < top[xx]) isMin = false;
+        if (!isMin || lastX > -1e9) continue; // one shine per glyph, on its left-most bump
+        let x2 = xx; while (top[x2 + 1] === top[xx]) x2++;
+        lastX = x2;
+        const px = (xx + x2) / 2 - FS * 0.05, py = top[xx] + FS * 0.1;
+        k.save();
+        k.translate(px, py); k.rotate(-0.5);
+        k.fillStyle = "rgba(255,255,255,0.92)";
+        k.beginPath(); k.ellipse(0, 0, FS * 0.07, FS * 0.03, 0, 0, Math.PI * 2); k.fill();
+        k.restore();
+      }
+      // white outline (counters filled white, like the reference) + soft lilac drop shadow
+      const oc = mk(cw, chh), ok = oc.getContext("2d");
+      ok.font = font; ok.textAlign = "center"; ok.lineJoin = "round";
+      ok.lineWidth = OUT; ok.strokeStyle = ok.fillStyle = "#fff";
+      ok.strokeText(ch, ox, oy); ok.fillText(ch, ox, oy);
+      fillHoles(oc);
+      k.globalCompositeOperation = "destination-over";
+      k.drawImage(oc, 0, 0);
+      k.save();
+      k.shadowColor = "rgba(140,110,228,0.55)"; k.shadowBlur = FS * 0.12; k.shadowOffsetY = FS * 0.05;
+      k.drawImage(oc, 0, 0);
+      k.restore();
+
+      const el = addElem({
+        kind: "letter", name: "letter-" + ch + i, index: i, ch, cx, canvas: c, ox, oy,
+        shape(ctx) {
+          ctx.font = font; ctx.textAlign = "center"; ctx.lineJoin = "round"; ctx.lineWidth = OUT;
+          ctx.strokeText(ch, cx, TITLE_BASE); ctx.fillText(ch, cx, TITLE_BASE);
+        },
+      });
+      letters.push(el);
+      x += w + track;
+    });
+    return { wordL, wordR };
+  }
+
+  // Ribbon ------------------------------------------------------------------------------
+  const ribbonY = (x) => RB.cy - RB.arch * (1 - Math.pow((x - RB.cx) / RB.hw, 2)); // arched: centre up
+  let ribbonElem, ribbonCanvas;
+  function ribbonPaths(ctx, part) {
+    const { cx, cy, hw, h, tailIn, tailOut, tailDy, notch, droop } = RB;
+    if (part === "tails") {
+      for (const s of [-1, 1]) {
+        const xi = cx + s * (hw - tailIn), xo = cx + s * (hw + tailOut);
+        ctx.moveTo(xi, cy - h / 2 + tailDy);
+        ctx.lineTo(xo, cy - h / 2 + tailDy + droop);
+        ctx.lineTo(xo - s * notch, cy + tailDy + droop * 1.5);
+        ctx.lineTo(xo, cy + h / 2 + tailDy + droop * 2);
+        ctx.lineTo(xi, cy + h / 2 + tailDy);
+        ctx.closePath();
+      }
+    } else if (part === "folds") {
+      for (const s of [-1, 1]) {
+        ctx.moveTo(cx + s * hw, cy + h / 2 - 2);
+        ctx.lineTo(cx + s * hw, cy + h / 2 + tailDy);
+        ctx.lineTo(cx + s * (hw - tailIn), cy + h / 2 + tailDy);
+        ctx.closePath();
+      }
+    } else {
+      const N = 32;
+      for (let i = 0; i <= N; i++) {
+        const x = cx - hw + (2 * hw * i) / N;
+        i ? ctx.lineTo(x, ribbonY(x) - h / 2) : ctx.moveTo(x, ribbonY(x) - h / 2);
+      }
+      for (let i = N; i >= 0; i--) {
+        const x = cx - hw + (2 * hw * i) / N;
+        ctx.lineTo(x, ribbonY(x) + h / 2);
+      }
+      ctx.closePath();
+    }
+  }
+  function buildRibbon() {
+    const m = mk(10, 10).getContext("2d");
+    m.font = `700 100px ${FONT}`;
+    const RFS = Math.round((100 * RIB_TARGET_W) / m.measureText(RIB_TEXT).width);
+    RB.hw = RIB_TARGET_W / 2 + 34;
+
+    ribbonElem = addElem({
+      kind: "ribbon", name: "ribbon",
+      shape(ctx) {
+        ctx.beginPath(); ribbonPaths(ctx, "tails"); ctx.fill();
+        ctx.beginPath(); ribbonPaths(ctx, "band"); ctx.fill();
+        ctx.beginPath(); ribbonPaths(ctx, "folds"); ctx.fill();
+      },
+    });
+    ribbonCanvas = mk(W, H);
+    const k = ribbonCanvas.getContext("2d");
+    k.lineJoin = "round";
+    const outline = (part) => {
+      k.save();
+      k.shadowColor = "rgba(200,60,130,0.35)"; k.shadowBlur = 20; k.shadowOffsetY = 8;
+      k.beginPath(); ribbonPaths(k, part);
+      k.lineWidth = 10; k.strokeStyle = "#fff"; k.stroke();
+      k.restore();
+    };
+    // tails behind
+    outline("tails");
+    k.beginPath(); ribbonPaths(k, "tails");
+    const tg = k.createLinearGradient(0, RB.cy - RB.h / 2, 0, RB.cy + RB.h);
+    tg.addColorStop(0, "#f26a9f"); tg.addColorStop(1, "#d9437c");
+    k.fillStyle = tg; k.fill();
+    k.beginPath(); ribbonPaths(k, "folds"); k.fillStyle = "#b02a62"; k.fill();
+    // band
+    outline("band");
+    k.beginPath(); ribbonPaths(k, "band");
+    const bg = k.createLinearGradient(0, RB.cy - RB.h / 2 - RB.arch, 0, RB.cy + RB.h / 2);
+    bg.addColorStop(0, "#f97fb2"); bg.addColorStop(0.5, "#f2619b"); bg.addColorStop(1, "#e64b84");
+    k.fillStyle = bg; k.fill();
+    // soft highlight along the top edge
+    k.save();
+    k.beginPath(); ribbonPaths(k, "band"); k.clip();
+    k.beginPath();
+    for (let x = RB.cx - RB.hw; x <= RB.cx + RB.hw; x += 6) {
+      x === RB.cx - RB.hw ? k.moveTo(x, ribbonY(x) - RB.h / 2 + 7) : k.lineTo(x, ribbonY(x) - RB.h / 2 + 7);
+    }
+    k.lineWidth = 5; k.strokeStyle = "rgba(255,255,255,0.28)"; k.stroke();
+    k.restore();
+    // text along the arch: white with a thick plum outline
+    k.font = `700 ${RFS}px ${FONT}`;
+    k.textAlign = "center"; k.textBaseline = "alphabetic";
+    const ws = [...RIB_TEXT].map((ch) => k.measureText(ch).width);
+    const total = ws.reduce((a, b) => a + b, 0);
+    let acc = RB.cx - total / 2;
+    const placed = [...RIB_TEXT].map((ch, i) => {
+      const mx = acc + ws[i] / 2; acc += ws[i];
+      const slope = (2 * RB.arch * (mx - RB.cx)) / (RB.hw * RB.hw);
+      return { ch, x: mx, y: ribbonY(mx) + RFS * 0.34, a: Math.atan(slope) };
+    });
+    for (const pass of ["shadow", "stroke", "fill"]) {
+      for (const p of placed) {
+        if (p.ch === " ") continue;
+        k.save(); k.translate(p.x, p.y); k.rotate(p.a);
+        k.lineJoin = "round";
+        if (pass === "shadow") { k.lineWidth = RFS * 0.24; k.strokeStyle = "rgba(110,15,60,0.35)"; k.strokeText(p.ch, 0, RFS * 0.06); }
+        else if (pass === "stroke") { k.lineWidth = RFS * 0.22; k.strokeStyle = "#7c1a4c"; k.strokeText(p.ch, 0, 0); }
+        else { k.lineWidth = RFS * 0.03; k.strokeStyle = k.fillStyle = "#fff"; k.fillText(p.ch, 0, 0); k.strokeText(p.ch, 0, 0); }
+        k.restore();
+      }
+    }
+  }
+
+  function drawGoldStar(ctx, x, y, r) {
+    ctx.save();
+    ctx.shadowColor = "rgba(255,200,80,0.6)"; ctx.shadowBlur = 16;
+    star4(ctx, x, y, r);
+    ctx.lineWidth = 6; ctx.lineJoin = "round"; ctx.strokeStyle = "#fff"; ctx.stroke();
+    ctx.restore();
+    star4(ctx, x, y, r);
+    const gr = ctx.createLinearGradient(x, y - r, x, y + r);
+    gr.addColorStop(0, "#fff2a8"); gr.addColorStop(1, "#f4b42e");
+    ctx.fillStyle = gr; ctx.fill();
+  }
+
+  // Clouds (solid floor) and the screen sides ------------------------------------
+  let cloudElem, edgeElem;
+  function buildCloudElem() {
+    cloudElem = addElem({ kind: "cloud", name: "cloud", shape(ctx) { ctx.drawImage(cloudCanvas, 0, 0); } });
+    edgeElem = addElem({ kind: "edge", name: "edge", shape() {} });
+  }
+
+  // ---------- collision mask ----------
+  let MASK;
+  function buildMask() {
+    MASK = new Uint8Array(W * H);
+    const t = mk(W, H), k = t.getContext("2d", { willReadFrequently: true });
+    const order = [cloudElem, ribbonElem, iconElem, ...letters]; // later wins where they overlap
+    for (const el of order) {
+      k.clearRect(0, 0, W, H);
+      k.fillStyle = k.strokeStyle = "#000";
+      el.shape(k);
+      const d = k.getImageData(0, 0, W, H).data;
+      const thr = el.kind === "cloud" ? 150 : 120;
+      for (let i = 0, n = W * H; i < n; i++) if (d[i * 4 + 3] > thr) MASK[i] = el.id;
+    }
+  }
+  function solid(x, y) {
+    x = x | 0; y = y | 0;
+    if (y >= H) return cloudElem.id;
+    if (x < 0 || x >= W) return edgeElem.id;
+    if (y < 0) return 0;
+    return MASK[y * W + x];
+  }
+  /** Room for a standing pet: nothing solid over its head. */
+  function clearAt(x, y) {
+    for (const dx of [-HW * 0.6, 0, HW * 0.6]) {
+      for (let k = 6; k < S * 0.75; k += 6) if (solid(x + dx, y - k)) return false;
+    }
+    return true;
+  }
+
+  /**
+   * One physics step of a falling body {x, y, vx, vy}. Mutates it.
+   * Returns null while airborne, or {type: "land"|"cling", id, side, x, y, impact}.
+   */
+  function fallStep(p) {
+    p.vy = Math.min(p.vy + G, VMAX);
+    const n = Math.max(1, Math.ceil(Math.max(Math.abs(p.vx), Math.abs(p.vy)) / 3));
+    for (let i = 0; i < n; i++) {
+      let nx = p.x + p.vx / n;
+      const ny = p.y + p.vy / n;
+      if (p.vy > 0) {
+        const c = solid(nx, ny), l = solid(nx - HW * 0.45, ny), r = solid(nx + HW * 0.45, ny);
+        if (c || (l && r)) {
+          const sx = c ? nx : nx - HW * 0.45;
+          let yy = ny;
+          for (let k = 0; k < 60 && solid(sx, yy - 1); k++) yy--;
+          p.x = nx; p.y = yy;
+          return { type: "land", id: solid(sx, yy) || c || l, side: 0, x: nx, y: yy, impact: p.vy };
+        }
+        if (l && !r) nx += 1.2;
+        else if (r && !l) nx -= 1.2;
+      }
+      if (p.vy < 0 && solid(nx, ny - S * 0.8)) p.vy = 0; // bonk the ceiling, never pass through
+      if (p.vx !== 0) {
+        const side = Math.sign(p.vx);
+        let sx = nx + side * HW;
+        const hit = solid(sx, ny - S * WALL_LO) || solid(sx, ny - S * WALL_HI);
+        if (hit) {
+          for (let k = 0; k < 40 && (solid(sx, ny - S * WALL_LO) || solid(sx, ny - S * WALL_HI)); k++) sx -= side;
+          p.x = sx - side * HW; p.y = ny;
+          return { type: "cling", id: hit, side, x: p.x, y: ny, impact: p.vy };
+        }
+      }
+      p.x = nx; p.y = ny;
+    }
+    return null;
+  }
+  function simulateFrom(x, y, vx, vy, steps = 500) {
+    const p = { x, y, vx, vy };
+    for (let s = 0; s < steps; s++) {
+      const r = fallStep(p);
+      if (r) return r;
+    }
+    return null;
+  }
+
+  // Places a pet can jump to: flat tops with headroom, grouped by element.
+  let SPOT_GROUPS = [], ALL_SPOTS = [];
+  function buildSpots() {
+    const groups = new Map();
+    for (let x = 30; x < W - 30; x += 4) {
+      for (let y = Math.ceil(S * 0.8); y < H; y++) {
+        const id = MASK[y * W + x];
+        if (!id || MASK[(y - 1) * W + x]) continue;
+        let flat = true;
+        for (const dx of [-HW * 0.35, HW * 0.35]) if (!solid(x + dx, y + 14) || solid(x + dx, y - 14)) flat = false;
+        if (!flat || !clearAt(x, y)) continue;
+        if (!groups.has(id)) groups.set(id, []);
+        groups.get(id).push({ x, y, id });
+      }
+    }
+    SPOT_GROUPS = [...groups.values()];
+    ALL_SPOTS = SPOT_GROUPS.flat();
+  }
+
+  // ---------- planner (drop-in) ----------
+  function makeGoals(wordL, wordR) {
+    const first = letters[0], last = letters[letters.length - 1];
+    const textSafe = (x) => x < wordL - HW * 0.6 || x > wordR + HW * 0.6;
+    const grip = (r) => [0.15, WALL_LO, WALL_HI].every((f) => solid(r.x + r.side * (HW + 3), r.y - S * f));
+    const iconSide = (r) => r.y > ICON_BOX.y + S * 0.75 && r.y < ICON_BOX.y + ICON_BOX.h - 30 && grip(r);
+    const cloud = { kind: "cloud", face: 0, ok: (r) => r.x > 120 && r.x < W - 120 };
+    return [
+      { hero: true, kind: "icon", face: 0, ok: (r) => Math.abs(r.x - 960) < 45 },
+      { kind: "icon", face: 1, wall: true, ok: iconSide },
+      { kind: "icon", face: -1, wall: true, ok: iconSide },
+      { kind: "letter", face: 0, ok: () => true, fallback: cloud },
+      { kind: "letter", face: 0, ok: () => true, fallback: cloud },
+      { kind: "letter", face: 1, wall: true, ok: (r) => r.id === first.id && grip(r) },
+      { kind: "letter", face: -1, wall: true, ok: (r) => r.id === last.id && grip(r) },
+      { kind: "ribbon", face: 0, ok: (r) => r.x < 960 && textSafe(r.x), fallback: cloud },
+      { kind: "ribbon", face: 0, ok: (r) => r.x > 960 && textSafe(r.x), fallback: cloud },
+      { ...cloud, dizzy: true },
+      cloud,
+    ];
+  }
+  /** Run one climbing pet alone and return where it ends up on top of the wall, or null. */
+  function predictClimb(pl) {
+    const p = new Pet(-1, SKINS_FULL[0], pl, 0);
+    p.state = "fall";
+    let mantled = false;
+    for (let f = 0; f < 900; f++) {
+      p.step();
+      if (p.state === "mantle") mantled = true;
+      if (mantled && p.state === "rest") return { x: p.x, y: p.y };
+      if (!mantled && (p.state === "rest" || p.state === "dizzy")) return null;
+    }
+    return null;
+  }
+  function plan(rng, wordL, wordR) {
+    const goals = makeGoals(wordL, wordR);
+    const rests = [];
+    const usedLetters = new Set();
+    const order = goals.map((_, i) => i).sort((a, b) => (goals[b].wall ? 1 : 0) - (goals[a].wall ? 1 : 0));
+    const out = new Array(goals.length);
+    for (const gi of order) {
+      let goal = goals[gi];
+      let best = null;
+      for (let pass = 0; pass < 3 && !best; pass++) {
+        if (pass === 2) { if (!goal.fallback) break; goal = { ...goal.fallback, dizzy: false }; }
+        const minD = pass === 0 ? S * 0.85 : S * 0.65;
+        for (let t = 0; t < 6000; t++) {
+          const x0 = 90 + rng() * (W - 180);
+          const vx = goal.wall ? (rng() < 0.5 ? -1 : 1) * (2 + rng() * 6) : (rng() - 0.5) * 7;
+          const vy = rng() * 3;
+          const r = simulateFrom(x0, -S * 0.2, vx, vy);
+          if (!r) continue;
+          const el = elems[r.id];
+          if (!el || el.kind !== goal.kind) continue;
+          if (goal.face === 0 && (r.type !== "land" || !clearAt(r.x, r.y))) continue;
+          if (goal.face !== 0 && (r.type !== "cling" || r.side !== goal.face)) continue;
+          if (goal.kind === "letter" && goal.face === 0 && usedLetters.has(r.id)) continue;
+          if (!goal.ok(r)) continue;
+          if (rests.some((q) => Math.hypot(q.x - r.x, q.y - r.y) < minD)) continue;
+          best = { x0, vx, vy, res: r };
+          break;
+        }
+      }
+      if (!best) continue; // goal unreachable for this seed — skip that pet
+      if (goal.kind === "letter" && goal.face === 0) usedLetters.add(best.res.id);
+      let climb = false;
+      if (goal.wall && rng() < 0.65) {
+        const top = predictClimb({ ...best, goal, climb: true });
+        if (top && !rests.some((q) => Math.hypot(q.x - top.x, q.y - top.y) < S * 0.85)) { climb = true; rests.push(top); }
+      }
+      rests.push(best.res);
+      out[gi] = { ...best, goal, climb };
+    }
+    return out.filter(Boolean);
+  }
+
+  // ---------- particles ----------
+  let particles = [];
+  function puff(x, y, n, rng) {
+    for (let i = 0; i < n; i++) {
+      particles.push({ kind: "puff", x, y, vx: (rng() - 0.5) * 6, vy: -rng() * 1.8, life: 0, max: 26 + rng() * 10, r: 7 + rng() * 9 });
+    }
+  }
+  function emoji(x, y, ch, rng) {
+    particles.push({ kind: "emoji", x, y, vx: (rng() - 0.5) * 1.6, vy: -2.2, life: 0, max: 60, ch });
+  }
+
+  // ---------- pets ----------
+  let pets = [];
+  /** Is (x, y) taken by another pet, or by where another pet is about to land? */
+  function crowdedAt(x, y, self, r = S * 0.78) {
+    return pets.some((o) => o !== self && o.state !== "wait" && (
+      Math.hypot(o.x - x, o.y - y) < r ||
+      (o.jt && Math.hypot(o.jt.x - x, o.jt.y - y) < r) ||
+      (o.state === "mantle" && Math.hypot(o.mantle.x1 - x, o.mantle.y1 - y) < r)));
+  }
+  class Pet {
+    constructor(i, skin, pl, spawnF) {
+      this.i = i; this.skin = skin; this.pl = pl; this.spawnF = spawnF;
+      this.rng = mulberry32(seed * 977 + i * 131 + 7);
+      this.state = "wait";
+      this.x = pl.x0; this.y = -S * 0.2; this.vx = pl.vx; this.vy = pl.vy;
+      this.dir = this.vx >= 0 ? 1 : -1;
+      this.rot = 0; this.sq = 0; this.sqv = 0; this.t = 0;
+      this.support = 0; this.side = 0; this.timer = 0; this.act = "idle";
+      this.bubble = null; this.didDizzy = false; this.landed = false; this.clung = false;
+      this.edgeClimb = false; this.jt = null; this.pending = null; this.mantle = null; this.turns = 0; this.ghost = 0;
+    }
+    rand(a, b) { return a + this.rng() * (b - a); }
+    phrase() { return PHRASES[(this.rng() * PHRASES.length) | 0]; }
+    say(text, frames = 90) { this.bubble = { text, life: 0, max: frames }; }
+    launch(vx, vy) { this.state = "fall"; this.support = 0; this.vx = vx; this.vy = vy; this.edgeClimb = false; }
+    hop(vy) { this.launch(0, vy); }
+
+    land(r) {
+      const impact = r.impact;
+      this.x = r.x; this.y = r.y; this.vx = 0; this.vy = 0;
+      this.support = r.id; this.jt = null;
+      elems[r.id].kick(Math.min(impact * 0.32, 9));
+      this.sq = Math.min(impact / 46, 0.34); this.sqv = 0;
+      puff(this.x, this.y, impact > 14 ? 6 : 3, this.rng);
+      const first = !this.landed;
+      this.landed = true;
+      if ((first && this.pl.goal.dizzy && !this.didDizzy) || (!first && impact > 30)) {
+        this.didDizzy = true;
+        this.state = "dizzy"; this.timer = first ? 140 : 100;
+        this.say("ouch!", 100);
+        return;
+      }
+      this.state = "rest";
+      this.act = "idle";
+      this.timer = first ? this.rand(70, 130) : this.rand(15, 45);
+      if (first) this.dir = this.x < 960 ? 1 : -1;
+      if (this.rng() < (first ? 0.3 : 0.12)) this.say(this.phrase());
+      // landed on top of someone (unplanned drop): shuffle away from them
+      const near = pets.find((o) => o !== this && o.state !== "wait" && Math.hypot(o.x - this.x, o.y - this.y) < S * 0.65);
+      if (near) { this.act = "walk"; this.dir = this.x >= near.x ? 1 : -1; this.timer = 60; }
+    }
+    cling(r) {
+      this.x = r.x; this.y = r.y; this.side = r.side; this.support = r.id; this.jt = null;
+      this.vx = 0;
+      if (elems[r.id].kind === "edge") { this.startEdgeClimb(r.side); return; }
+      this.vy = Math.min(r.impact * 0.3, 5);
+      elems[r.id].kick(2);
+      this.state = "cling"; this.timer = this.rand(40, 80);
+      this.sq = -0.12;
+    }
+    startEdgeClimb(side) {
+      this.state = "climb"; this.edgeClimb = true; this.side = side; this.support = 0;
+      this.x = side < 0 ? HW : W - HW;
+      this.timer = this.rand(90, 240);
+    }
+    startWallClimb() { this.state = "climb"; this.edgeClimb = false; this.side = this.dir; }
+    /** Pull up over the top edge of the wall onto its top surface. */
+    startMantle() {
+      const tx = this.x + this.side * (HW * 1.9 + 8);
+      let from = Math.round(this.y - S * 0.9);
+      for (let k = 0; k < 80 && solid(tx, from); k++) from--; // start from open air above the top
+      for (let yy = from; yy < this.y + 10 && !solid(tx, from); yy++) {
+        const id = solid(tx, yy);
+        if (id) {
+          if (crowdedAt(tx, yy, this, S * 0.72)) { // someone is standing up there: hang on a bit
+            this.state = "cling"; this.vy = 0; this.timer = 45; this.clung = true;
+            return;
+          }
+          this.state = "mantle";
+          this.mantle = { x0: this.x, y0: this.y, x1: tx, y1: yy, id, t: 0, dur: 26 };
+          this.dir = this.side;
+          return;
+        }
+      }
+      this.launch(-this.side * 2.5, -3); // nothing to stand on: let go
+    }
+
+    /** Pick a reachable spot (often on another element) and crouch to jump there. */
+    tryJump(urgent = false) {
+      if (!SPOT_GROUPS.length) return false;
+      for (let a = 0; a < (urgent ? 80 : 14); a++) {
+        let s;
+        if (urgent) s = ALL_SPOTS[(this.rng() * ALL_SPOTS.length) | 0]; // anywhere free will do
+        else {
+          const grp = SPOT_GROUPS[(this.rng() * SPOT_GROUPS.length) | 0]; // favour other elements
+          if (grp[0].id === this.support && this.rng() < 0.7) continue;
+          s = grp[(this.rng() * grp.length) | 0];
+        }
+        const dx = s.x - this.x, dy = s.y - this.y;
+        if (Math.abs(dx) < 50 || Math.abs(dx) > (urgent ? 1200 : 720) || dy < -480 || dy > 600) continue;
+        if (crowdedAt(s.x, s.y, this, S * 0.85)) continue;
+        // low hops when going down (fits under the icon), higher arcs when going up
+        // (a long escape jump across the screen needs a tall arc)
+        const lift = Math.abs(dx) > 720 ? 160 + this.rng() * 160 : dy > 80 ? 18 + this.rng() * 60 : 50 + this.rng() * 100;
+        const peak = Math.min(this.y, s.y) - lift;
+        if (peak < S * 0.75) continue; // keep the head on screen
+        const vy0 = -Math.sqrt(2 * G * (this.y - peak));
+        const T = -vy0 / G + Math.sqrt((2 * Math.max(1, s.y - peak)) / G);
+        const vx = dx / T;
+        if (Math.abs(vx) > 14) continue;
+        const r = simulateFrom(this.x, this.y, vx, vy0);
+        if (!r || r.type !== "land" || Math.abs(r.x - s.x) > 30 || Math.abs(r.y - s.y) > 26 || !clearAt(r.x, r.y)) continue;
+        this.pending = { vx, vy: vy0 };
+        this.jt = { x: r.x, y: r.y };
+        this.act = "crouch"; this.timer = 10;
+        this.dir = dx > 0 ? 1 : -1;
+        return true;
+      }
+      return false;
+    }
+    pickAct() {
+      this.turns = 0;
+      if (!clearAt(this.x, this.y)) { // stuck under the title: leave
+        if (this.tryJump(true)) return;
+        this.act = "walk"; this.timer = this.rand(80, 160); return;
+      }
+      const near = pets.find((o) => o !== this && o.state !== "wait" && Math.abs(o.y - this.y) < S * 0.6 && Math.abs(o.x - this.x) < S * 0.62);
+      if (near) { // give each other room: hop somewhere free, or walk apart
+        if (this.tryJump(true)) return;
+        this.act = "walk"; this.dir = this.x >= near.x ? 1 : -1; this.timer = this.rand(50, 90); return;
+      }
+      const r = this.rng();
+      if (r < 0.14) { this.act = "idle"; this.timer = this.rand(40, 100); }
+      else if (r < 0.24) { this.act = "sit"; this.timer = this.rand(90, 180); }
+      else if (r < 0.30) { this.act = "wave"; this.timer = 70; this.say(this.phrase()); }
+      else if (r < 0.38 && this.skin.full) { this.act = "roll"; this.timer = this.rand(40, 80); if (this.rng() < 0.5) this.dir *= -1; }
+      else if (r < 0.74 && this.tryJump()) { /* crouching */ }
+      else { this.act = "walk"; this.timer = this.rand(90, 240); if (this.rng() < 0.4) this.dir *= -1; }
+    }
+    groundAt(x, y) {
+      for (let yy = y - 15; yy <= y + 16; yy++) if (solid(x, yy)) return yy;
+      return undefined;
+    }
+    walkStep() {
+      const sp = this.act === "roll" ? 4.5 : 2.2;
+      const nx = this.x + this.dir * sp;
+      if (nx < HW + 6 || nx > W - HW - 6) { // screen side
+        if (this.skin.full && this.act === "walk" && this.rng() < 0.55) this.startEdgeClimb(this.dir);
+        else this.turn();
+        return;
+      }
+      const front = nx + this.dir * HW;
+      if (solid(front, this.y - 16)) { // wall ahead
+        const tall = solid(front + this.dir * 3, this.y - S * 0.45);
+        if (tall && this.skin.full && this.act === "walk" && this.rng() < 0.5) this.startWallClimb();
+        else this.turn();
+        return;
+      }
+      const ny = this.groundAt(nx, this.y);
+      if (ny === undefined) { // ledge: sometimes step off, if the fall lands somewhere open
+        if (this.rng() < 0.5) {
+          const r = simulateFrom(nx, this.y, this.dir * 1.8, -2);
+          if (r && r.type === "land" && clearAt(r.x, r.y) && !crowdedAt(r.x, r.y, this)) { this.launch(this.dir * 1.8, -2); this.jt = { x: r.x, y: r.y }; return; }
+        }
+        this.turn();
+        return;
+      }
+      if (!clearAt(nx, ny) && clearAt(this.x, this.y)) { this.turn(); return; } // don't walk under the title
+      // don't walk into a neighbour (moving away from one we overlap is fine)
+      const crowd = this.ghost <= 0 && pets.some((o) => o !== this && o.state !== "wait" && Math.abs(o.y - ny) < S * 0.6 &&
+        Math.abs(o.x - nx) < S * 0.72 && Math.abs(o.x - nx) < Math.abs(o.x - this.x));
+      if (crowd) { this.turn(); return; }
+      this.x = nx; this.y = ny;
+      if (this.ghost > 0) this.ghost--;
+    }
+    /** Turn around; boxed in (turning back and forth) means jump out instead. */
+    turn() {
+      this.dir *= -1;
+      if (++this.turns > 2) {
+        this.turns = 0;
+        if (!this.tryJump(true)) this.ghost = 50; // can't jump out either: just walk past the neighbour
+      }
+    }
+
+    step() {
+      if (this.state === "wait") return;
+      this.t++;
+      this.sqv += -this.sq * 0.28; this.sqv *= 0.74; this.sq += this.sqv;
+      if (this.bubble && ++this.bubble.life > this.bubble.max) this.bubble = null;
+
+      switch (this.state) {
+        case "fall": {
+          const r = fallStep(this);
+          if (this.vx) this.dir = this.vx > 0 ? 1 : -1;
+          this.rot = this.vx * 2.4 + Math.sin(this.t * 0.22) * 7;
+          if (r) { this.rot = 0; r.type === "land" ? this.land(r) : this.cling(r); }
+          break;
+        }
+        case "dizzy":
+          if (--this.timer <= 0) { this.state = "rest"; this.pickAct(); }
+          break;
+        case "rest":
+          if (this.act === "walk" || this.act === "roll") this.walkStep();
+          if (this.state !== "rest") break;
+          if (this.act === "crouch") this.sq = Math.max(this.sq, 0.16);
+          if (--this.timer <= 0) {
+            if (this.act === "crouch" && this.pending) {
+              const j = this.pending; this.pending = null;
+              this.launch(j.vx, j.vy);
+              this.sq = -0.18;
+            } else this.pickAct();
+          }
+          break;
+        case "cling": {
+          if (this.vy > 0) {
+            this.vy = Math.max(0, this.vy - 0.22);
+            // slide only while the lower body still has wall to hold
+            if (solid(this.x + this.side * (HW + 3), this.y + this.vy - S * WALL_LO)) this.y += this.vy;
+            else this.vy = 0;
+            if (solid(this.x, this.y)) {
+              let yy = this.y; for (let k = 0; k < 40 && solid(this.x, yy - 1); k++) yy--;
+              this.land({ x: this.x, y: yy, id: solid(this.x, yy), impact: 2 });
+              break;
+            }
+          } else if (--this.timer <= 0) {
+            if (!this.clung) {
+              this.clung = true;
+              if (this.pl.climb) this.state = "climb";
+              else { this.say(this.phrase()); this.timer = this.rand(150, 280); }
+            } else if (this.rng() < 0.6) this.state = "climb";
+            else this.launch(-this.side * 2, -2);
+          }
+          break;
+        }
+        case "climb": {
+          this.y -= 1.3;
+          if (this.edgeClimb) {
+            if (--this.timer <= 0 || this.y < S + 50) { this.launch(-this.side * this.rand(2.5, 4.5), -3); this.say(this.phrase(), 70); }
+            break;
+          }
+          if (solid(this.x, this.y - S * 0.95)) { this.launch(-this.side * 2, 0); break; } // something overhead
+          if (!solid(this.x + this.side * (HW + 3), this.y - S * 0.28)) this.startMantle();
+          break;
+        }
+        case "mantle": {
+          const m = this.mantle, k = c01(++m.t / m.dur), e = easeOutCubic(k);
+          this.x = m.x0 + (m.x1 - m.x0) * e;
+          this.y = m.y0 + (m.y1 - m.y0) * k - Math.sin(k * Math.PI) * 46;
+          if (k >= 1) this.land({ x: m.x1, y: m.y1, id: m.id, impact: 6 });
+          break;
+        }
+      }
+      if (this.state !== "fall") this.rot *= 0.8;
+    }
+
+    draw(ctx) {
+      if (this.state === "wait") return;
+      const sk = this.skin;
+      const el = elems[this.support];
+      const off = el ? el.off : 0;
+      const x = this.x, y = this.y + off;
+      let frame = sk.stand;
+      let flip = -this.dir; // sprites face left
+      let dx = 0, dy = 0, rot = this.rot, sx = 1, sy = 1;
+      switch (this.state) {
+        case "fall": frame = sk.air; break;
+        case "mantle": frame = sk.air; rot = this.side * 20 * Math.sin(c01(this.mantle.t / this.mantle.dur) * Math.PI); break;
+        case "dizzy": frame = sk.dizzy; rot = Math.sin(this.t * 0.25) * 8; break;
+        case "cling":
+        case "climb":
+          frame = sk.climb;
+          flip = this.side > 0 ? -1 : 1;
+          dx = this.side * S * 0.07;
+          if (this.state === "climb") { dy = -Math.abs(Math.sin(this.t * 0.25)) * 4; rot = Math.sin(this.t * 0.25) * 5 * this.side; }
+          else rot = this.side * 4;
+          break;
+        case "rest":
+          if (this.act === "sit") { frame = sk.sit; sx = 1.04; sy = 0.95 + Math.sin(this.t * 0.05) * 0.02; }
+          else if (this.act === "roll") frame = sk.roll[((this.t * 0.5) | 0) % sk.roll.length];
+          else if (this.act === "walk") {
+            if (sk.walk.length > 1) { frame = sk.walk[((this.t * 0.2) | 0) % sk.walk.length]; dy = -Math.abs(Math.sin(this.t * 0.3)) * 5; }
+            else { dy = -Math.abs(Math.sin(this.t * 0.3)) * 6; rot = Math.sin(this.t * 0.3) * 6; }
+          } else if (this.act === "wave") rot = Math.sin(this.t * 0.3) * 7;
+          else if (this.act === "crouch") frame = sk.sit;
+          else { sx = 1 + Math.sin(this.t * 0.08) * 0.015; sy = 1 - Math.sin(this.t * 0.08) * 0.02; }
+          break;
+      }
+      if (this.state === "rest" || this.state === "dizzy") {
+        ctx.fillStyle = "rgba(120,70,170,0.16)";
+        ctx.beginPath(); ctx.ellipse(x, y - 2, S * 0.25, S * 0.055, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      const q = this.sq;
+      ctx.save();
+      ctx.translate(x + dx, y + dy);
+      ctx.scale(sx * (1 + q * 0.6), sy * (1 - q));
+      ctx.translate(0, -S * 0.45); ctx.rotate((rot * Math.PI) / 180); ctx.translate(0, S * 0.45);
+      ctx.scale(flip, 1);
+      if (frame && frame.naturalWidth) ctx.drawImage(frame, -S / 2, -S + S * 0.03, S, S);
+      ctx.restore();
+      if (this.state === "dizzy") {
+        for (let k = 0; k < 3; k++) {
+          const a = this.t * 0.12 + k * 2.094;
+          const px = x + Math.cos(a) * S * 0.3, py = y - S * 0.86 + Math.sin(a) * S * 0.08;
+          if (STAR.naturalWidth) ctx.drawImage(STAR, px - 16, py - 16, 32, 32);
+        }
+      }
+    }
+    drawBubble(ctx) {
+      const b = this.bubble;
+      if (!b || this.state === "wait") return;
+      const el = elems[this.support];
+      const off = el ? el.off : 0;
+      const a = Math.min(1, b.life / 8, (b.max - b.life) / 10);
+      const pop = easeOutBack(c01(b.life / 12), 2.4);
+      const x = clamp(this.x, 90, W - 90), y = Math.max(70, this.y + off - S * 1.0);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.translate(x, y); ctx.scale(pop, pop);
+      ctx.font = `700 34px ${FONT}`;
+      const w = Math.max(62, ctx.measureText(b.text).width + 38), h = 56;
+      ctx.shadowColor = "rgba(120,80,200,0.25)"; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
+      ctx.fillStyle = "#fff";
+      roundRect(ctx, -w / 2, -h, w, h, 28); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-10, -2); ctx.lineTo(0, 13); ctx.lineTo(10, -2); ctx.fill();
+      ctx.shadowColor = "transparent";
+      ctx.fillStyle = "#7b5cf0"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(b.text, 0, -h / 2 + 1);
+      ctx.restore();
+    }
+  }
+
+  // ---------- world state ----------
+  let frame = 0, wordBox, maskOverlay = null;
+  function resetElems() { for (let i = 1; i < elems.length; i++) { elems[i].v = 0; elems[i].spring = 0; elems[i].off = 0; } }
+  function reset() {
+    frame = 0;
+    pets = [];
+    const rng = mulberry32(seed);
+    const plans = plan(rng, wordBox.wordL, wordBox.wordR);
+    particles = []; // planning ran throw-away pets: clear what they touched
+    resetElems();
+    const full = SKINS_FULL.slice(1).sort(() => rng() - 0.5);
+    const still = SKINS_STILL.slice().sort(() => rng() - 0.5);
+    const noel = SKINS_STILL.find((s) => s.name === "noel");
+    if (noel) { still.splice(still.indexOf(noel), 1); still.unshift(noel); }
+    const hero = plans.find((p) => p.goal.hero);
+    const rest = plans.filter((p) => p !== hero).sort(() => rng() - 0.5);
+    const ordered = hero ? [hero, ...rest] : rest;
+    // pets that only land on tops can use the single-pose skins; fill so no skin repeats
+    const topOnly = ordered.filter((pl) => !pl.goal.hero && !pl.goal.wall).sort(() => rng() - 0.5);
+    const nStill = Math.max(0, Math.min(still.length, ordered.length - 1 - full.length));
+    const stillSet = new Set(topOnly.slice(0, Math.max(nStill, 2)));
+    let f = PET_START;
+    pets = ordered.map((pl, i) => {
+      let skin;
+      if (pl.goal.hero) skin = SKINS_FULL[0];
+      else if (stillSet.has(pl) && still.length) skin = still.shift();
+      else skin = full.shift() || still.shift() || SKINS_FULL[(i % (SKINS_FULL.length - 1)) + 1];
+      const p = new Pet(i, skin, pl, f);
+      f += i === 0 ? 22 : Math.round(10 + rng() * 12);
+      return p;
+    });
+  }
+
+  function step() {
+    for (let i = 1; i < elems.length; i++) {
+      const e = elems[i];
+      e.v += -e.spring * 0.22; e.v *= 0.8; e.spring += e.v;
+      e.off = e.spring;
+    }
+    const tIdle = Math.max(0, frame / FPS - 0.9);
+    iconElem.off += Math.sin(tIdle * 1.7) * 4 * c01(tIdle);
+
+    // a wave of hops across everyone, every so often
+    const pf = (frame - PARTY_AT) % PARTY_EVERY;
+    if (frame >= PARTY_AT && pf < pets.length * 6 && pf % 6 === 0) {
+      const p = pets[pf / 6];
+      if (p && p.state === "rest" && p.act !== "crouch") { p.hop(-9.5); emoji(p.x, p.y - S, ["💜", "✨", "💖", "⭐"][p.i % 4], p.rng); }
+      else if (p && (p.state === "cling" || p.state === "climb")) p.say("♥", 80);
+    }
+    for (const p of pets) {
+      if (p.state === "wait" && frame >= p.spawnF) p.state = "fall";
+      p.step();
+    }
+    for (const pt of particles) {
+      pt.life++; pt.x += pt.vx; pt.y += pt.vy;
+      if (pt.kind === "puff") { pt.vx *= 0.9; pt.vy *= 0.9; } else pt.vy *= 0.98;
+    }
+    particles = particles.filter((pt) => pt.life < pt.max);
+    frame++;
+  }
+
+  // ---------- render ----------
+  const prog = (f, t0, dur) => c01((f / FPS - t0) / dur);
+  function render() {
+    const f = frame;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalAlpha = 1;
+    g.drawImage(bgCanvas, 0, 0);
+
+    for (const s of sparkles) {
+      const a = Math.pow(Math.sin(f * s.sp + s.ph), 2);
+      g.globalAlpha = 0.25 + a * 0.75;
+      const r = s.r * (0.7 + a * 0.4);
+      g.drawImage(starSprite, s.x - r * 1.6, s.y - r * 1.6, r * 3.2, r * 3.2);
+    }
+    g.globalAlpha = 1;
+
+    const glowA = easeOutCubic(prog(f, 0.1, 0.8));
+    if (glowA > 0) {
+      const gr = g.createRadialGradient(960, 480, 0, 960, 480, 600);
+      gr.addColorStop(0, `rgba(255,255,255,${0.55 * glowA})`);
+      gr.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    }
+
+    // icon pop
+    const pi = prog(f, 0.15, 0.7);
+    if (pi > 0) {
+      const sc = easeOutBack(pi, 2.2);
+      const cx = ICON_BOX.x + ICON_BOX.w / 2, cy = ICON_BOX.y + ICON_BOX.h / 2;
+      g.save();
+      g.globalAlpha = c01(pi * 4);
+      g.translate(cx, cy + iconElem.off); g.scale(sc, sc); g.rotate((1 - c01(pi * 1.3)) * -0.25);
+      g.drawImage(iconElem.canvas, -ICON_BOX.w / 2 - iconElem.pad, -ICON_BOX.h / 2 - iconElem.pad);
+      g.restore();
+    }
+
+    // ribbon unfurl
+    const pr = prog(f, 1.05, 0.6);
+    if (pr > 0) {
+      g.save();
+      g.globalAlpha = c01(pr * 3);
+      g.translate(RB.cx, RB.cy + ribbonElem.off);
+      g.scale(Math.max(0.001, easeOutBack(pr, 1.6)), 1);
+      g.translate(-RB.cx, -RB.cy);
+      g.drawImage(ribbonCanvas, 0, 0);
+      g.restore();
+    }
+
+    // title letters drop in
+    for (const L of letters) {
+      const p = prog(f, 0.5 + L.index * 0.08, 0.55);
+      if (p <= 0) continue;
+      const e = easeOutBack(p, 2.6);
+      g.save();
+      g.globalAlpha = c01(p * 3);
+      g.translate(L.cx, TITLE_BASE + L.off - (1 - e) * 140);
+      const s = 0.4 + 0.6 * e;
+      g.scale(s, s);
+      g.drawImage(L.canvas, -L.ox, -L.oy);
+      g.restore();
+    }
+
+    const ps = prog(f, 1.45, 0.45);
+    if (ps > 0) {
+      const base = easeOutBack(ps, 3) * (1 + Math.sin(f * 0.07) * 0.08);
+      drawGoldStar(g, RB.cx - RB.hw - 78, RB.cy - 16, 24 * base);
+      drawGoldStar(g, RB.cx + RB.hw + 78, RB.cy - 16, 24 * base);
+    }
+
+    g.drawImage(cloudCanvas, 0, 0);
+
+    for (const p of pets) p.draw(g);
+
+    for (const pt of particles) {
+      const a = 1 - pt.life / pt.max;
+      if (pt.kind === "puff") {
+        g.fillStyle = `rgba(255,255,255,${0.85 * a})`;
+        g.beginPath(); g.arc(pt.x, pt.y - 4, pt.r * (1 + pt.life / pt.max), 0, Math.PI * 2); g.fill();
+      } else {
+        g.globalAlpha = a; g.font = "44px sans-serif"; g.textAlign = "center";
+        g.fillText(pt.ch, pt.x, pt.y); g.globalAlpha = 1;
+      }
+    }
+    for (const p of pets) p.drawBubble(g);
+
+    if (maskOverlay) g.drawImage(maskOverlay, 0, 0);
+  }
+
+  // ---------- loop, controls, recording ----------
+  let playing = qs.get("autoplay") !== "0";
+  let last = performance.now(), acc = 0;
+  let recorder = null;
+  const hud = document.getElementById("hud");
+
+  function fit() {
+    const s = Math.min(innerWidth / W, innerHeight / H);
+    canvas.style.width = W * s + "px";
+    canvas.style.height = H * s + "px";
+    canvas.style.left = (innerWidth - W * s) / 2 + "px";
+    canvas.style.top = (innerHeight - H * s) / 2 + "px";
+  }
+  function updateHud() {
+    hud.classList.toggle("rec", !!recorder);
+    hud.innerHTML =
+      `seed <b>${seed}</b> · ${(frame / FPS).toFixed(2)}s / ${DUR_S}s · pets ${pets.length}` +
+      (recorder ? ' · <b class="r">● REC</b>' : "") +
+      `<br>[Space] ${playing ? "pause" : "play"} · [R] restart · [N] new seed · [V] record · [H] hide · [←/→] frame`;
+  }
+  function tick(now) {
+    if (playing) {
+      acc += Math.min(now - last, 100);
+      while (acc >= 1000 / FPS) {
+        acc -= 1000 / FPS;
+        if (frame < DURATION) step();
+        else if (recorder) stopRecording();
+        else if (LOOP) reset();
+      }
+    }
+    last = now;
+    render();
+    updateHud();
+    requestAnimationFrame(tick);
+  }
+  function setSeed(s) {
+    seed = s;
+    const u = new URL(location.href); u.searchParams.set("seed", s); history.replaceState(null, "", u);
+    reset();
+  }
+  function startRecording() {
+    if (recorder) return;
+    const types = ["video/mp4;codecs=avc1.640028", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
+    const mimeType = types.find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
+    if (!mimeType) { alert("MediaRecorder not supported in this browser"); return; }
+    reset(); render();
+    const stream = canvas.captureStream(FPS);
+    const chunks = [];
+    recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 24_000_000 });
+    recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    recorder.onstop = () => {
+      const blob = new Blob(chunks, { type: mimeType });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `mooshi-trailer-seed${seed}.${mimeType.startsWith("video/mp4") ? "mp4" : "webm"}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    };
+    recorder.start();
+    playing = true; acc = 0; last = performance.now();
+  }
+  function stopRecording() {
+    if (!recorder) return;
+    const r = recorder; recorder = null;
+    setTimeout(() => r.stop(), 250);
+  }
+  function seek(f) {
+    if (f < frame) reset();
+    while (frame < f && frame < DURATION) step();
+    render();
+  }
+  addEventListener("keydown", (e) => {
+    if (e.code === "Space") { playing = !playing; e.preventDefault(); }
+    else if (e.key === "r" || e.key === "R") reset();
+    else if (e.key === "n" || e.key === "N") setSeed((Math.random() * 1e6) | 0);
+    else if (e.key === "v" || e.key === "V") startRecording();
+    else if (e.key === "h" || e.key === "H") document.body.classList.toggle("nohud");
+    else if (e.key === "ArrowRight") { playing = false; if (frame < DURATION) step(); }
+    else if (e.key === "ArrowLeft") { playing = false; seek(Math.max(0, frame - 1)); }
+  });
+  addEventListener("resize", fit);
+
+  // ---------- boot ----------
+  async function boot() {
+    fit();
+    const fontReady = document.fonts
+      ? Promise.race([document.fonts.load(`700 150px Fredoka`), new Promise((r) => setTimeout(r, 3500))])
+      : Promise.resolve();
+    await Promise.all([fontReady, ...loads]);
+    buildBackground();
+    buildCloudElem();
+    buildRibbon();
+    buildIcon();
+    wordBox = buildTitle();
+    buildMask();
+    buildSpots();
+    reset();
+    document.getElementById("loading").remove();
+    window.trailer = {
+      get seed() { return seed; },
+      frames: DURATION, fps: FPS,
+      seek(f) { playing = false; seek(f); },
+      play() { playing = true; last = performance.now(); },
+      pause() { playing = false; },
+      setSeed,
+      debugMask(on = true) {
+        if (!on) { maskOverlay = null; return; }
+        const c = mk(W, H), k = c.getContext("2d");
+        const id = k.createImageData(W, H);
+        for (let i = 0; i < W * H; i++) if (MASK[i]) { id.data[i * 4] = (MASK[i] * 67) % 255; id.data[i * 4 + 1] = (MASK[i] * 131) % 255; id.data[i * 4 + 2] = 200; id.data[i * 4 + 3] = 140; }
+        k.putImageData(id, 0, 0);
+        maskOverlay = c;
+      },
+      pets() { return pets.map((p) => ({ skin: p.skin.name, state: p.state, act: p.act, on: elems[p.support] ? elems[p.support].name : "-", x: Math.round(p.x), y: Math.round(p.y), climb: p.pl.climb })); },
+      plans() { return pets.map((p) => ({ skin: p.skin.name, goal: p.pl.goal.kind + (p.pl.goal.face ? (p.pl.goal.face > 0 ? ":L" : ":R") : ":top"), x: Math.round(p.pl.res.x), y: Math.round(p.pl.res.y) })); },
+      spots() { return SPOT_GROUPS.map((gp) => ({ on: elems[gp[0].id].name, n: gp.length })); },
+      debug: { solid, clearAt, elems, letters, RB, raw: () => pets, spotGroups: () => SPOT_GROUPS, simulateFrom },
+    };
+    const startFrame = parseInt(qs.get("frame"), 10);
+    if (Number.isFinite(startFrame)) { playing = false; seek(startFrame); }
+    last = performance.now();
+    requestAnimationFrame(tick);
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

@@ -11,6 +11,7 @@ i18n.js      Vietnamese copy, hero words, pet speech bubbles
 shimeji.js   pet engine (walk / sit / roll / climb / jump to perch / drag-throw / dizzy)
 app.js       reveal, counters, tilt, redeem demo, chat, language toggle
 assets/      app icon, hamster sprites, drawn costume hamsters, and other pet skins
+trailer/     Play Store trailer intro (canvas scene, open /trailer/?seed=42; V records video)
 ```
 
 Run locally: `python3 -m http.server 5317 --directory website`
