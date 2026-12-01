@@ -44,6 +44,11 @@
  * walls and screen sides, and jump between the floor, the ribbon, the letters and the icon.
  * Every jump is simulated before it is taken, so it always lands where it aims.
  *
+ * At ~6s the hamster in the app icon pops out of the icon (the icon itself stays as it is),
+ * jumps down to the right-hand floor as a giant shimeji, and the shockwave knocks every other
+ * pet into the air; they fall, lie flat for a moment, get up and carry on. From then on the
+ * giant leaps to a random spot on the floor about every 3 seconds.
+ *
  * This is the opening of a longer video, so there is no end card: pets just keep playing.
  *
  * URL params: ?seed=123  ?dur=30 (seconds)  ?hud=0  ?loop=1  ?autoplay=0  ?frame=N
@@ -92,7 +97,14 @@
   const DUR_S = clamp(parseFloat(qs.get("dur")) || 30, 8, 180);
   const DURATION = Math.round(DUR_S * FPS);
   const PET_START = Math.round(1.9 * FPS);
-  const PARTY_AT = 9 * FPS, PARTY_EVERY = 12 * FPS; // waves of hops: 9s, 21s, 33s…
+  const PARTY_AT = 13 * FPS, PARTY_EVERY = 12 * FPS; // waves of hops: 13s, 25s, 37s…
+  // The giant hamster from the icon
+  const F_SHAKE = Math.round(5.4 * FPS), F_POP = Math.round(5.9 * FPS); // icon trembles, then it pops out
+  const RISE_F = 28, CROUCH_F = 10;     // frames to climb half out of the icon, then crouch before the leap
+  const GIANT_X = 1575;                 // first landing spot: right-hand floor
+  const GIANT_REST = [165, 200];        // frames on the floor before leaping somewhere else (~3s)
+  const GG = 0.7;                       // the giant falls a bit heavier
+  const HAM_ART = { x: 66, y: 37, w: 393, h: 433, size: 476 }; // where hamster.png sits inside icon.png
   const S = 156;              // pet draw size (px)
   const HW = S * 0.27;        // pet half body width for collision
   const WALL_LO = 0.3, WALL_HI = 0.55; // side probes, as a fraction of S above the feet
@@ -147,6 +159,7 @@
   const SKINS_FULL = FULL.map(fullSkin);
   const SKINS_STILL = STILL.map(stillSkin);
   const ICON = img("icon.png");
+  const HAMSTER = img("hamster.png");    // the hamster cut out of the icon art
   const STAR = img(SPR + "dizzy_star.webp");
 
   // ---------- scene elements ----------
@@ -227,6 +240,10 @@
       shape(ctx) { roundRect(ctx, ICON_BOX.x, ICON_BOX.y, ICON_BOX.w, ICON_BOX.h, ICON_BOX.r); ctx.fill(); },
     });
     const o = 60;
+    iconElem.canvas = iconCanvas(ICON, o);
+    iconElem.pad = o;
+  }
+  function iconCanvas(art, o) {
     const c = mk(ICON_BOX.w + o * 2, ICON_BOX.h + o * 2);
     const k = c.getContext("2d");
     k.save();
@@ -238,12 +255,12 @@
     k.save();
     roundRect(k, o + b, o + b, ICON_BOX.w - 2 * b, ICON_BOX.h - 2 * b, ICON_BOX.r - b);
     k.clip();
-    k.drawImage(ICON, o + b, o + b, ICON_BOX.w - 2 * b, ICON_BOX.h - 2 * b);
+    k.drawImage(art, o + b, o + b, ICON_BOX.w - 2 * b, ICON_BOX.h - 2 * b);
     const gl = k.createLinearGradient(0, o, 0, o + ICON_BOX.h * 0.5);
     gl.addColorStop(0, "rgba(255,255,255,0.22)"); gl.addColorStop(1, "rgba(255,255,255,0)");
     k.fillStyle = gl; k.fillRect(o, o, ICON_BOX.w, ICON_BOX.h * 0.5);
     k.restore();
-    iconElem.canvas = c; iconElem.pad = o;
+    return c;
   }
 
   // Title: glossy "jelly" letters ---------------------------------------------------
@@ -521,6 +538,14 @@
     return true;
   }
 
+  /** The strip of floor under the ribbon: fine to land on when knocked flat, not a place to hang out. */
+  function underRibbon(x, id) { return id === cloudElem.id && Math.abs(x - RB.cx) < RB.hw + RB.tailOut + 60; }
+  /** Enough sky straight above to jump from here (the floor under the ribbon has a low ceiling). */
+  function openAbove(x, y) {
+    for (let k = 6; k < S * 0.95; k += 6) if (solid(x, y - k)) return false;
+    return true;
+  }
+
   /**
    * One physics step of a falling body {x, y, vx, vy}. Mutates it.
    * Returns null while airborne, or {type: "land"|"cling", id, side, x, y, impact}.
@@ -577,7 +602,7 @@
         if (!id || MASK[(y - 1) * W + x]) continue;
         let flat = true;
         for (const dx of [-HW * 0.35, HW * 0.35]) if (!solid(x + dx, y + 14) || solid(x + dx, y - 14)) flat = false;
-        if (!flat || !clearAt(x, y)) continue;
+        if (!flat || !clearAt(x, y) || underRibbon(x, id)) continue;
         if (!groups.has(id)) groups.set(id, []);
         groups.get(id).push({ x, y, id });
       }
@@ -677,6 +702,7 @@
   let pets = [];
   /** Is (x, y) taken by another pet, or by where another pet is about to land? */
   function crowdedAt(x, y, self, r = S * 0.78) {
+    if (giant && giant.blocks(x, y, r)) return true;
     return pets.some((o) => o !== self && o.state !== "wait" && (
       Math.hypot(o.x - x, o.y - y) < r ||
       (o.jt && Math.hypot(o.jt.x - x, o.jt.y - y) < r) ||
@@ -698,6 +724,13 @@
     phrase() { return PHRASES[(this.rng() * PHRASES.length) | 0]; }
     say(text, frames = 90) { this.bubble = { text, life: 0, max: frames }; }
     launch(vx, vy) { this.state = "fall"; this.support = 0; this.vx = vx; this.vy = vy; this.edgeClimb = false; }
+    /** Shockwave: fly (through everything) to (tx, ty) on the floor and land flat on the back. */
+    knock(tx, ty, delay, lift) {
+      const airborne = this.state === "fall" || this.state === "mantle" || this.state === "knock";
+      this.state = "knock"; this.support = 0; this.edgeClimb = false; this.pending = null; this.act = "idle";
+      this.jt = { x: tx, y: ty };
+      this.kn = { tx, ty, delay: airborne ? 0 : delay, lift, t: 0, started: false };
+    }
     hop(vy) { this.launch(0, vy); }
 
     land(r) {
@@ -774,6 +807,7 @@
         const dx = s.x - this.x, dy = s.y - this.y;
         if (Math.abs(dx) < 50 || Math.abs(dx) > (urgent ? 1200 : 720) || dy < -480 || dy > 600) continue;
         if (crowdedAt(s.x, s.y, this, S * 0.85)) continue;
+        if (s.id === iconElem.id && giant && giant.busyIcon()) continue;
         // low hops when going down (fits under the icon), higher arcs when going up
         // (a long escape jump across the screen needs a tall arc)
         const lift = Math.abs(dx) > 720 ? 160 + this.rng() * 160 : dy > 80 ? 18 + this.rng() * 60 : 50 + this.rng() * 100;
@@ -795,9 +829,14 @@
     }
     pickAct() {
       this.turns = 0;
-      if (!clearAt(this.x, this.y)) { // stuck under the title: leave
+      const free = (x) => clearAt(x, this.y) && (elems[this.support] !== cloudElem || (openAbove(x, this.y) && !underRibbon(x, this.support)));
+      if (!free(this.x)) { // under the title/ribbon: jump out, or walk out the nearest side
         if (this.tryJump(true)) return;
-        this.act = "walk"; this.timer = this.rand(80, 160); return;
+        for (let d = 10; d < 900; d += 10) {
+          if (free(this.x + d)) { this.dir = 1; break; }
+          if (free(this.x - d)) { this.dir = -1; break; }
+        }
+        this.act = "walk"; this.timer = 240; this.ghost = 200; this.escaping = true; return;
       }
       const near = pets.find((o) => o !== this && o.state !== "wait" && Math.abs(o.y - this.y) < S * 0.6 && Math.abs(o.x - this.x) < S * 0.62);
       if (near) { // give each other room: hop somewhere free, or walk apart
@@ -812,11 +851,12 @@
       else if (r < 0.74 && this.tryJump()) { /* crouching */ }
       else { this.act = "walk"; this.timer = this.rand(90, 240); if (this.rng() < 0.4) this.dir *= -1; }
     }
-    groundAt(x, y) {
-      for (let yy = y - 15; yy <= y + 16; yy++) if (solid(x, yy)) return yy;
+    groundAt(x, y, step = 16) {
+      for (let yy = y - step + 1; yy <= y + step; yy++) if (solid(x, yy)) return yy;
       return undefined;
     }
     walkStep() {
+      const step = elems[this.support] === cloudElem ? 42 : 16; // cloud bumps are soft: walk over them
       const sp = this.act === "roll" ? 4.5 : 2.2;
       const nx = this.x + this.dir * sp;
       if (nx < HW + 6 || nx > W - HW - 6) { // screen side
@@ -825,13 +865,13 @@
         return;
       }
       const front = nx + this.dir * HW;
-      if (solid(front, this.y - 16)) { // wall ahead
+      if (solid(front, this.y - step)) { // wall ahead
         const tall = solid(front + this.dir * 3, this.y - S * 0.45);
         if (tall && this.skin.full && this.act === "walk" && this.rng() < 0.5) this.startWallClimb();
         else this.turn();
         return;
       }
-      const ny = this.groundAt(nx, this.y);
+      const ny = this.groundAt(nx, this.y, step);
       if (ny === undefined) { // ledge: sometimes step off, if the fall lands somewhere open
         if (this.rng() < 0.5) {
           const r = simulateFrom(nx, this.y, this.dir * 1.8, -2);
@@ -840,20 +880,32 @@
         this.turn();
         return;
       }
-      if (!clearAt(nx, ny) && clearAt(this.x, this.y)) { this.turn(); return; } // don't walk under the title
+      // don't walk under the title or in under the ribbon (unless walking out of there)
+      if (this.ghost <= 0 && ((!clearAt(nx, ny) && clearAt(this.x, this.y)) ||
+        (underRibbon(nx, this.support) && !underRibbon(this.x, this.support)))) { this.turn(); return; }
       // don't walk into a neighbour (moving away from one we overlap is fine)
-      const crowd = this.ghost <= 0 && pets.some((o) => o !== this && o.state !== "wait" && Math.abs(o.y - ny) < S * 0.6 &&
-        Math.abs(o.x - nx) < S * 0.72 && Math.abs(o.x - nx) < Math.abs(o.x - this.x));
+      const crowd = this.ghost <= 0 && (pets.some((o) => o !== this && o.state !== "wait" && Math.abs(o.y - ny) < S * 0.6 &&
+        Math.abs(o.x - nx) < S * 0.72 && Math.abs(o.x - nx) < Math.abs(o.x - this.x)) ||
+        (giant && giant.onFloor() && Math.abs(giant.y - ny) < S * 0.6 && Math.abs(giant.x - nx) < giant.HW + S * 0.38 &&
+          Math.abs(giant.x - nx) < Math.abs(giant.x - this.x)));
       if (crowd) { this.turn(); return; }
       this.x = nx; this.y = ny;
       if (this.ghost > 0) this.ghost--;
+      if (this.escaping && clearAt(nx, ny) && !underRibbon(nx, this.support)) { // out in the open: stop walking through others
+        this.escaping = false; this.ghost = 0; this.timer = Math.min(this.timer, 30);
+      }
     }
     /** Turn around; boxed in (turning back and forth) means jump out instead. */
     turn() {
       this.dir *= -1;
       if (++this.turns > 2) {
         this.turns = 0;
-        if (!this.tryJump(true)) this.ghost = 50; // can't jump out either: just walk past the neighbour
+        if (!this.tryJump(true)) {
+          // can't jump out either: walk through a neighbour we overlap, otherwise just stay put a while
+          const tight = pets.some((o) => o !== this && o.state !== "wait" && Math.abs(o.x - this.x) < S * 0.5 && Math.abs(o.y - this.y) < S * 0.5);
+          if (tight) this.ghost = 50;
+          else { this.act = this.rng() < 0.5 ? "sit" : "idle"; this.timer = this.rand(60, 120); }
+        }
       }
     }
 
@@ -864,6 +916,46 @@
       if (this.bubble && ++this.bubble.life > this.bubble.max) this.bubble = null;
 
       switch (this.state) {
+        case "knock": {
+          const k = this.kn;
+          if (k.delay > 0) { k.delay--; break; }
+          if (!k.started) {
+            k.started = true; k.x0 = this.x; k.y0 = this.y;
+            const peak = Math.max(-S * 0.3, Math.min(k.y0, k.ty) - k.lift);
+            k.T = Math.max(14, Math.round(Math.sqrt((2 * Math.max(1, k.y0 - peak)) / G) + Math.sqrt((2 * Math.max(1, k.ty - peak)) / G)));
+            k.vy0 = (k.ty - k.y0 - 0.5 * G * k.T * k.T) / k.T; // lands exactly on ty at T
+            k.vx = (k.tx - k.x0) / k.T;
+            k.side = k.tx >= k.x0 ? 1 : -1;
+            k.rot0 = this.rot;
+            k.rot1 = k.side * (90 + 360 * (k.lift > 260 ? 2 : 1)); // a flip or two, ending flat
+            this.sq = 0.3;
+            this.dir = k.side;
+          }
+          const t = ++k.t;
+          this.x = k.x0 + k.vx * t;
+          this.y = k.y0 + k.vy0 * t + 0.5 * G * t * t;
+          this.rot = k.rot0 + (k.rot1 - k.rot0) * (t / k.T);
+          if (t >= k.T) {
+            this.x = k.tx; this.y = k.ty; this.rot = k.side * 90;
+            this.state = "down"; this.downSide = k.side; this.support = cloudElem.id; this.jt = null;
+            this.timer = this.rand(70, 130);
+            this.sq = 0.25;
+            cloudElem.kick(2);
+            puff(this.x, this.y, 5, this.rng);
+          }
+          break;
+        }
+        case "down":
+          if (--this.timer <= 0) { this.state = "getup"; this.timer = 18; }
+          break;
+        case "getup":
+          this.rot = this.downSide * 90 * (this.timer / 18);
+          if (--this.timer <= 0) {
+            this.state = "rest"; this.rot = 0; this.sq = -0.15;
+            this.act = "idle"; this.timer = this.rand(20, 60);
+            if (this.rng() < 0.45) this.say("ouch!", 80);
+          }
+          break;
         case "fall": {
           const r = fallStep(this);
           if (this.vx) this.dir = this.vx > 0 ? 1 : -1;
@@ -925,7 +1017,7 @@
           break;
         }
       }
-      if (this.state !== "fall") this.rot *= 0.8;
+      if (this.state !== "fall" && this.state !== "knock" && this.state !== "down" && this.state !== "getup") this.rot *= 0.8;
     }
 
     draw(ctx) {
@@ -941,6 +1033,13 @@
         case "fall": frame = sk.air; break;
         case "mantle": frame = sk.air; rot = this.side * 20 * Math.sin(c01(this.mantle.t / this.mantle.dur) * Math.PI); break;
         case "dizzy": frame = sk.dizzy; rot = Math.sin(this.t * 0.25) * 8; break;
+        case "knock": frame = this.kn.started ? sk.air : sk.dizzy; break;
+        case "down":
+        case "getup":
+          frame = sk.full ? sk.dizzy : sk.stand;
+          dy = S * 0.16 * Math.abs(Math.sin((rot * Math.PI) / 180)); // lying: body rests on the floor
+          if (this.state === "getup") dy -= Math.sin((1 - this.timer / 18) * Math.PI) * 18;
+          break;
         case "cling":
         case "climb":
           frame = sk.climb;
@@ -972,10 +1071,10 @@
       ctx.scale(flip, 1);
       if (frame && frame.naturalWidth) ctx.drawImage(frame, -S / 2, -S + S * 0.03, S, S);
       ctx.restore();
-      if (this.state === "dizzy") {
+      if (this.state === "dizzy" || this.state === "down") {
         for (let k = 0; k < 3; k++) {
           const a = this.t * 0.12 + k * 2.094;
-          const px = x + Math.cos(a) * S * 0.3, py = y - S * 0.86 + Math.sin(a) * S * 0.08;
+          const px = x + Math.cos(a) * S * 0.3, py = y - S * (this.state === "down" ? 0.5 : 0.86) + Math.sin(a) * S * 0.08;
           if (STAR.naturalWidth) ctx.drawImage(STAR, px - 16, py - 16, 32, 32);
         }
       }
@@ -985,9 +1084,13 @@
       if (!b || this.state === "wait") return;
       const el = elems[this.support];
       const off = el ? el.off : 0;
+      drawBubbleAt(ctx, this.x, this.y + off - S * 1.0, b);
+    }
+  }
+  function drawBubbleAt(ctx, bx, by, b) {
       const a = Math.min(1, b.life / 8, (b.max - b.life) / 10);
       const pop = easeOutBack(c01(b.life / 12), 2.4);
-      const x = clamp(this.x, 90, W - 90), y = Math.max(70, this.y + off - S * 1.0);
+      const x = clamp(bx, 90, W - 90), y = Math.max(70, by);
       ctx.save();
       ctx.globalAlpha = a;
       ctx.translate(x, y); ctx.scale(pop, pop);
@@ -1001,7 +1104,246 @@
       ctx.fillStyle = "#7b5cf0"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(b.text, 0, -h / 2 + 1);
       ctx.restore();
+  }
+
+  // ---------- the giant hamster from the icon ----------
+  let giant = null, shakeAmp = 0, rings = [], GIANT_FITS = null;
+  /** Floor x positions where the giant fits standing (nothing over its head). */
+  function giantFits(h, hw) {
+    const fits = new Uint8Array(W);
+    for (let x = Math.ceil(hw + 20); x < W - hw - 20; x++) {
+      const ty = floorTop(x);
+      let ok = true;
+      for (let dx = -hw * 0.9; dx <= hw * 0.9 && ok; dx += 10) {
+        for (let y = ty - h * 0.95; y < ty - 14; y += 8) if (solid(x + dx, y)) { ok = false; break; }
+      }
+      fits[x] = ok ? 1 : 0;
     }
+    return fits;
+  }
+  /** Top of the cloud floor at x (ignoring the ribbon above it). */
+  function floorTop(x) {
+    x = clamp(x | 0, 0, W - 1);
+    for (let y = 890; y < H; y++) if (MASK[y * W + x] === cloudElem.id) return y;
+    return H - 2;
+  }
+  /** Send pets flying away from fromX to free spots on the floor, nearest ones first. */
+  function knockPets(list, fromX, rng, liftLo, liftHi) {
+    // spots already promised to pets that are still mid-flight from an earlier shove
+    const taken = pets.filter((p) => !list.includes(p) && p.state === "knock").map((p) => p.kn.tx);
+    const gx = giant && giant.target ? giant.target.x : giant && giant.onFloor() ? giant.x : GIANT_X;
+    const blocked = (x) => giant && giant.state !== "inside" && Math.abs(x - gx) < giant.HW + S * 0.55;
+    list.sort((a, b) => Math.abs(a.x - fromX) - Math.abs(b.x - fromX));
+    for (const p of list) {
+      const away = p.x >= fromX ? 1 : -1;
+      const want = clamp(p.x + away * (120 + rng() * 320), 90, W - 90);
+      let slot = null;
+      for (const gap of [S * 0.8, S * 0.6, S * 0.42]) { // the floor fills up: squeeze closer before overlapping
+        for (let d = 0; d < W && slot === null; d += 6) {
+          for (const x of [want + d, want - d]) {
+            if (x < 80 || x > W - 80 || blocked(x) || taken.some((t) => Math.abs(t - x) < gap)) continue;
+            slot = x; break;
+          }
+        }
+        if (slot !== null) break;
+      }
+      if (slot === null) slot = want;
+      taken.push(slot);
+      const dist = Math.abs(p.x - fromX);
+      const lift = (liftLo + (liftHi - liftLo) * clamp(1 - dist / 1400, 0.25, 1)) * (0.85 + rng() * 0.3);
+      p.knock(slot, floorTop(slot), Math.round(dist / 45), lift);
+    }
+  }
+  class Giant {
+    constructor() {
+      const k = (ICON_BOX.w - 2 * ICON_BOX.border) / HAM_ART.size; // same scale as in the icon
+      this.w = HAM_ART.w * k; this.h = HAM_ART.h * k;
+      this.home = {
+        x: ICON_BOX.x + ICON_BOX.border + (HAM_ART.x + HAM_ART.w / 2) * k,
+        y: ICON_BOX.y + ICON_BOX.border + (HAM_ART.y + HAM_ART.h) * k,
+      };
+      this.x = this.home.x; this.y = this.home.y;
+      this.HW = this.w * 0.36; this.R = this.w * 0.44;
+      this.state = "inside"; this.t = 0; this.sq = 0; this.sqv = 0; this.rot = 0; this.dir = -1;
+      this.act = "idle"; this.timer = 0; this.bubble = null; this.j = null;
+      this.rng = mulberry32(seed * 31 + 5);
+      this.base = GIANT_X; this.next = Infinity; this.target = null;
+      if (!GIANT_FITS) GIANT_FITS = giantFits(this.h, this.HW);
+    }
+    rand(a, b) { return a + this.rng() * (b - a); }
+    onFloor() { return this.state === "rest" || this.state === "hop" || this.state === "prep"; }
+    /** Is (x, y) under the giant, or where it is about to land? */
+    blocks(x, y, r) {
+      if (this.onFloor() && Math.hypot(this.x - x, this.y - y) < r * 0.5 + this.R) return true;
+      return !!this.target && Math.hypot(this.target.x - x, this.target.y - y) < r * 0.5 + this.R;
+    }
+    busyIcon() { return this.state === "inside" ? frame >= F_SHAKE : this.state === "rise" || this.state === "crouch"; }
+    say(text, frames = 100) { this.bubble = { text, life: 0, max: frames }; }
+    /** Ballistic arc from here to (tx, ty) that lands exactly at frame T. */
+    arc(tx, ty, lift) {
+      const peak = Math.min(this.y, ty) - lift;
+      const T = Math.max(12, Math.round(Math.sqrt((2 * (this.y - peak)) / GG) + Math.sqrt((2 * Math.max(1, ty - peak)) / GG)));
+      return { x0: this.x, y0: this.y, tx, ty, T, t: 0, vx: (tx - this.x) / T, vy0: (ty - this.y - 0.5 * GG * T * T) / T };
+    }
+    fly() {
+      const j = this.j, t = ++j.t;
+      this.x = j.x0 + j.vx * t;
+      this.y = j.y0 + j.vy0 * t + 0.5 * GG * t * t;
+      return t >= j.T;
+    }
+    step() {
+      this.t++;
+      this.sqv += -this.sq * 0.22; this.sqv *= 0.78; this.sq += this.sqv;
+      if (this.bubble && ++this.bubble.life > this.bubble.max) this.bubble = null;
+      switch (this.state) {
+        case "inside":
+          if (frame >= F_POP) {
+            this.state = "rise"; this.t = 0;
+            for (let i = 0; i < 6; i++) emoji(this.home.x + (this.rng() - 0.5) * this.w, ICON_BOX.y + 30 + this.rng() * 60, "✨", this.rng);
+            // the pets sitting on the icon get shoved off
+            knockPets(pets.filter((p) => p.support === iconElem.id && p.state !== "wait"), this.home.x, this.rng, 110, 200);
+          }
+          break;
+        case "rise": {
+          const k = c01(this.t / RISE_F);
+          this.y = this.home.y - this.h * 0.5 * easeOutBack(k, 1.6);
+          this.rot = Math.sin(this.t * 0.55) * 4 * (1 - k);
+          if (k >= 1) { this.state = "crouch"; this.t = 0; }
+          break;
+        }
+        case "crouch":
+          this.sq = Math.max(this.sq, 0.2);
+          if (this.t >= CROUCH_F) {
+            this.j = this.arc(GIANT_X, floorTop(GIANT_X), 70);
+            this.state = "fly"; this.sq = -0.25; this.dir = 1;
+          }
+          break;
+        case "fly":
+          this.rot = clamp(this.j.vx * 1.2, -14, 14) * Math.cos((this.j.t / this.j.T) * Math.PI);
+          if (this.fly()) this.impact();
+          break;
+        case "rest":
+          if (this.act === "walk") { // a short stroll around where it landed
+            const nx = this.x + this.dir * 1.4;
+            const ny = this.groundAt(nx, this.y);
+            const crowd = pets.some((o) => o.state !== "wait" && Math.abs(o.y - this.y) < S * 0.6 &&
+              Math.abs(o.x - nx) < this.HW + S * 0.38 && Math.abs(o.x - nx) < Math.abs(o.x - this.x));
+            if (Math.abs(nx - this.base) > 90 || !GIANT_FITS[nx | 0] || ny === undefined || crowd) this.dir *= -1;
+            else { this.x = nx; this.y = ny; }
+          }
+          if (frame >= this.next) { this.state = "prep"; this.t = 0; this.pickSpot(); break; }
+          if (--this.timer <= 0) this.pickAct();
+          break;
+        case "prep": // crouch, then leap
+          this.sq = Math.max(this.sq, 0.2);
+          if (this.t >= 10) {
+            // crossing to the other side: arc high, over the title rather than through it
+            const far = Math.abs(this.target.x - this.x) > 700;
+            this.j = this.arc(this.target.x, this.target.y, far ? 400 + this.rng() * 60 : 150 + this.rng() * 80);
+            this.state = "leap"; this.sq = -0.25;
+            this.dir = this.target.x > this.x ? 1 : -1;
+          }
+          break;
+        case "leap":
+          this.rot = clamp(this.j.vx * 1.2, -14, 14) * Math.cos((this.j.t / this.j.T) * Math.PI);
+          if (this.fly()) this.landSpot();
+          break;
+        case "hop":
+          if (this.fly()) this.thud();
+          break;
+      }
+      if (this.state !== "fly" && this.state !== "rise" && this.state !== "leap") this.rot *= 0.85;
+    }
+    groundAt(x, y) {
+      for (let yy = y - 20; yy <= y + 20; yy++) if (solid(x, yy)) return yy;
+      return undefined;
+    }
+    pickAct() {
+      const r = this.rng();
+      if (r < 0.3) { this.act = "idle"; this.timer = this.rand(60, 140); }
+      else if (r < 0.45) { this.act = "wave"; this.timer = 80; this.say(["hi!", "♥", "Mooshi!"][(this.rng() * 3) | 0]); }
+      else { this.act = "walk"; this.timer = this.rand(60, 140); if (this.rng() < 0.5) this.dir *= -1; }
+    }
+    /** Somewhere else on the floor it fits, preferably with nobody standing there. */
+    pickSpot() {
+      let tx = null;
+      for (let a = 0; a < 60; a++) {
+        const x = 40 + ((this.rng() * (W - 80)) | 0);
+        if (!GIANT_FITS[x] || Math.abs(x - this.x) < 300) continue;
+        tx = x;
+        if (!pets.some((p) => p.state !== "wait" && p.y > 850 && Math.abs(p.x - x) < this.HW + S * 0.45)) break;
+      }
+      if (tx === null) tx = this.x;
+      this.target = { x: tx, y: floorTop(tx) };
+    }
+    /** Landing from a relocation leap: pets right underneath get bumped away, the rest bounce. */
+    landSpot() {
+      const tx = this.target.x;
+      this.target = null;
+      this.base = this.x;
+      knockPets(pets.filter((p) => ["rest", "dizzy", "down", "getup"].includes(p.state) && p.y > 850 &&
+        Math.abs(p.x - tx) < this.HW + S * 0.45), tx, this.rng, 110, 200);
+      this.thud();
+      this.next = frame + this.rand(GIANT_REST[0], GIANT_REST[1]);
+    }
+    hop() {
+      this.j = this.arc(this.x, this.y, 60 + this.rng() * 30);
+      this.state = "hop"; this.sq = -0.2;
+    }
+    /** The big landing after the leap: shake, shockwave, everyone goes flying. */
+    impact() {
+      this.state = "rest"; this.act = "idle"; this.timer = 100; this.rot = 0;
+      this.sq = 0.42;
+      shakeAmp = 22;
+      rings.push({ x: this.x, y: this.y, t: 0, big: true });
+      for (let i = 0; i < 14; i++) particles.push({ kind: "puff", x: this.x + (this.rng() - 0.5) * this.w, y: this.y, vx: (this.rng() - 0.5) * 14, vy: -this.rng() * 4, life: 0, max: 34 + this.rng() * 14, r: 12 + this.rng() * 14 });
+      for (let i = 1; i < elems.length; i++) elems[i].kick(elems[i].kind === "cloud" ? 3 : 7);
+      knockPets(pets.filter((p) => p.state !== "wait" && !(p.state === "knock" && p.kn.started)), this.x, this.rng, 200, 430);
+      this.say("Mooshi!", 110);
+      this.base = this.x;
+      this.next = frame + this.rand(GIANT_REST[0], GIANT_REST[1]);
+    }
+    /** A small hop landing: a little shake and the floor pets nearby bounce. */
+    thud() {
+      this.state = "rest"; this.act = "idle"; this.timer = this.rand(40, 90);
+      this.sq = 0.3; shakeAmp = Math.max(shakeAmp, 7);
+      rings.push({ x: this.x, y: this.y, t: 0, big: false });
+      for (let i = 0; i < 6; i++) particles.push({ kind: "puff", x: this.x + (this.rng() - 0.5) * this.w * 0.8, y: this.y, vx: (this.rng() - 0.5) * 8, vy: -this.rng() * 2, life: 0, max: 28, r: 9 + this.rng() * 8 });
+      for (const p of pets) {
+        const d = Math.abs(p.x - this.x);
+        if (p.state === "rest" && p.act !== "crouch" && elems[p.support] === cloudElem && d < 520) p.hop(-5 - 5 * (1 - d / 520));
+      }
+    }
+    draw(ctx) {
+      if (this.state === "inside" || !HAMSTER.naturalWidth) return;
+      const inIcon = this.state === "rise" || this.state === "crouch";
+      const yOff = inIcon ? iconElem.off : 0;
+      let dy = 0, rot = this.rot, sx = 1, sy = 1;
+      if (this.state === "rest") {
+        if (this.act === "walk") { dy = -Math.abs(Math.sin(this.t * 0.22)) * 8; rot = Math.sin(this.t * 0.22) * 4; }
+        else if (this.act === "wave") rot = Math.sin(this.t * 0.3) * 6;
+        else { sx = 1 + Math.sin(this.t * 0.07) * 0.015; sy = 1 - Math.sin(this.t * 0.07) * 0.02; }
+      }
+      if (this.onFloor()) {
+        ctx.fillStyle = "rgba(120,70,170,0.18)";
+        ctx.beginPath(); ctx.ellipse(this.x, this.y - 3, this.w * 0.4, this.h * 0.05, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.save();
+      if (inIcon) { // half out of the frame: show what's inside the icon plus anything above its top edge
+        const b = ICON_BOX.border;
+        roundRect(ctx, ICON_BOX.x + b, ICON_BOX.y + b + iconElem.off, ICON_BOX.w - 2 * b, ICON_BOX.h - 2 * b, ICON_BOX.r - b);
+        ctx.rect(0, 0, W, ICON_BOX.y + b + iconElem.off + ICON_BOX.r);
+        ctx.clip();
+      }
+      const q = this.sq;
+      ctx.translate(this.x, this.y + yOff + dy);
+      ctx.scale(sx * (1 + q * 0.5), sy * (1 - q));
+      ctx.translate(0, -this.h * 0.45); ctx.rotate((rot * Math.PI) / 180); ctx.translate(0, this.h * 0.45);
+      ctx.scale(this.dir > 0 ? -1 : 1, 1);
+      ctx.drawImage(HAMSTER, -this.w / 2, -this.h, this.w, this.h);
+      ctx.restore();
+    }
+    drawBubble(ctx) { if (this.bubble) drawBubbleAt(ctx, this.x, this.y - this.h * 1.0, this.bubble); }
   }
 
   // ---------- world state ----------
@@ -1010,6 +1352,7 @@
   function reset() {
     frame = 0;
     pets = [];
+    giant = null; shakeAmp = 0; rings = [];
     const rng = mulberry32(seed);
     const plans = plan(rng, wordBox.wordL, wordBox.wordR);
     particles = []; // planning ran throw-away pets: clear what they touched
@@ -1032,9 +1375,10 @@
       else if (stillSet.has(pl) && still.length) skin = still.shift();
       else skin = full.shift() || still.shift() || SKINS_FULL[(i % (SKINS_FULL.length - 1)) + 1];
       const p = new Pet(i, skin, pl, f);
-      f += i === 0 ? 22 : Math.round(10 + rng() * 12);
+      f += i === 0 ? 20 : Math.round(9 + rng() * 8);
       return p;
     });
+    giant = new Giant();
   }
 
   function step() {
@@ -1053,10 +1397,16 @@
       if (p && p.state === "rest" && p.act !== "crouch") { p.hop(-9.5); emoji(p.x, p.y - S, ["💜", "✨", "💖", "⭐"][p.i % 4], p.rng); }
       else if (p && (p.state === "cling" || p.state === "climb")) p.say("♥", 80);
     }
+    if (frame === PARTY_AT || (frame > PARTY_AT && pf === 0)) { if (giant.state === "rest") giant.hop(); }
+    giant.step();
     for (const p of pets) {
       if (p.state === "wait" && frame >= p.spawnF) p.state = "fall";
       p.step();
     }
+    for (const r of rings) r.t++;
+    rings = rings.filter((r) => r.t < (r.big ? 44 : 26));
+    shakeAmp *= 0.88;
+    if (shakeAmp < 0.3) shakeAmp = 0;
     for (const pt of particles) {
       pt.life++; pt.x += pt.vx; pt.y += pt.vy;
       if (pt.kind === "puff") { pt.vx *= 0.9; pt.vy *= 0.9; } else pt.vy *= 0.98;
@@ -1081,6 +1431,9 @@
     }
     g.globalAlpha = 1;
 
+    // camera shake (everything but the sky)
+    if (shakeAmp > 0) g.translate(Math.sin(f * 1.7) * shakeAmp, Math.cos(f * 2.3) * shakeAmp * 0.6);
+
     const glowA = easeOutCubic(prog(f, 0.1, 0.8));
     if (glowA > 0) {
       const gr = g.createRadialGradient(960, 480, 0, 960, 480, 600);
@@ -1094,9 +1447,17 @@
     if (pi > 0) {
       const sc = easeOutBack(pi, 2.2);
       const cx = ICON_BOX.x + ICON_BOX.w / 2, cy = ICON_BOX.y + ICON_BOX.h / 2;
+      // tremble + golden glow while the hamster gets ready to come out
+      const tr = f >= F_SHAKE && f < F_POP + 4 ? c01((f - F_SHAKE) / (F_POP - F_SHAKE)) : 0;
+      if (tr > 0) {
+        const gl = g.createRadialGradient(cx, cy, ICON_BOX.w * 0.3, cx, cy, ICON_BOX.w * 0.95);
+        gl.addColorStop(0, `rgba(255,226,140,${0.75 * tr})`); gl.addColorStop(1, "rgba(255,226,140,0)");
+        g.fillStyle = gl; g.fillRect(cx - ICON_BOX.w, cy - ICON_BOX.h, ICON_BOX.w * 2, ICON_BOX.h * 2);
+      }
       g.save();
       g.globalAlpha = c01(pi * 4);
-      g.translate(cx, cy + iconElem.off); g.scale(sc, sc); g.rotate((1 - c01(pi * 1.3)) * -0.25);
+      g.translate(cx + Math.sin(f * 1.9) * 6 * tr, cy + iconElem.off + Math.cos(f * 2.7) * 3 * tr);
+      g.scale(sc, sc); g.rotate((1 - c01(pi * 1.3)) * -0.25 + Math.sin(f * 1.3) * 0.03 * tr);
       g.drawImage(iconElem.canvas, -ICON_BOX.w / 2 - iconElem.pad, -ICON_BOX.h / 2 - iconElem.pad);
       g.restore();
     }
@@ -1136,6 +1497,20 @@
 
     g.drawImage(cloudCanvas, 0, 0);
 
+    // shockwave rings on the floor
+    for (const r of rings) {
+      const life = r.big ? 44 : 26, k = r.t / life;
+      const rad = (r.big ? 60 : 40) + easeOutCubic(k) * (r.big ? 1100 : 380);
+      g.save();
+      g.globalAlpha = (1 - k) * 0.85;
+      g.lineWidth = (r.big ? 14 : 8) * (1 - k) + 2;
+      g.strokeStyle = "#fff";
+      g.shadowColor = "rgba(255,215,120,0.8)"; g.shadowBlur = 18;
+      g.beginPath(); g.ellipse(r.x, r.y - 6, rad, rad * 0.16, 0, 0, Math.PI * 2); g.stroke();
+      g.restore();
+    }
+
+    giant.draw(g);
     for (const p of pets) p.draw(g);
 
     for (const pt of particles) {
@@ -1149,6 +1524,7 @@
       }
     }
     for (const p of pets) p.drawBubble(g);
+    giant.drawBubble(g);
 
     if (maskOverlay) g.drawImage(maskOverlay, 0, 0);
   }
@@ -1266,6 +1642,7 @@
         k.putImageData(id, 0, 0);
         maskOverlay = c;
       },
+      giant() { return giant && { state: giant.state, act: giant.act, x: Math.round(giant.x), y: Math.round(giant.y) }; },
       pets() { return pets.map((p) => ({ skin: p.skin.name, state: p.state, act: p.act, on: elems[p.support] ? elems[p.support].name : "-", x: Math.round(p.x), y: Math.round(p.y), climb: p.pl.climb })); },
       plans() { return pets.map((p) => ({ skin: p.skin.name, goal: p.pl.goal.kind + (p.pl.goal.face ? (p.pl.goal.face > 0 ? ":L" : ":R") : ":top"), x: Math.round(p.pl.res.x), y: Math.round(p.pl.res.y) })); },
       spots() { return SPOT_GROUPS.map((gp) => ({ on: elems[gp[0].id].name, n: gp.length })); },
