@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mooshi giant — review</title>
+<style>
+  :root { --ink: #3d2a4f; --muted: #7a6a8c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink);
+    background: linear-gradient(135deg, #dff3ff, #f6e8ff 55%, #ffe9f3); min-height: 100vh; }
+  main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 48px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 22px; color: var(--muted); }
+  .top { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+  figure { margin: 0; background: rgba(255,255,255,0.7); border-radius: 18px; padding: 10px; box-shadow: 0 4px 18px rgba(90,60,140,0.08); }
+  figcaption { font-weight: 600; padding: 8px 4px 2px; }
+  figcaption small { display: block; font-weight: 400; color: var(--muted); }
+  canvas, .ref { display: block; width: 100%; height: auto; border-radius: 12px; }
+  .ref { aspect-ratio: 360 / 400; object-fit: cover; object-position: 50% 30%; background: #fff; }
+  .bar { display: flex; gap: 10px; align-items: center; margin: 0 0 16px; flex-wrap: wrap; }
+  button { font: inherit; border: 0; border-radius: 999px; padding: 7px 14px; background: #fff; color: var(--ink);
+    box-shadow: 0 2px 8px rgba(90,60,140,0.12); cursor: pointer; }
+  button[aria-pressed="true"] { background: #7b5cd6; color: #fff; }
+  @media (max-width: 720px) { .top { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mooshi to: bản để duyệt</h1>
+  <p class="sub">Shimeji vẽ bằng code, theo kiểu skin mooshi, mặc đồ giống logo. Chưa đưa vào trailer.</p>
+  <div class="bar">
+    <button id="flip" aria-pressed="false">Quay sang phải</button>
+    <button id="pause" aria-pressed="false">Tạm dừng</button>
+  </div>
+  <div class="top">
+    <figure>
+      <img class="ref" src="icon.png" alt="Hamster trong logo app">
+      <figcaption>Tham chiếu: logo<small>Đầu to, má xù, cổ có khăn, thân tròn ngồi, gan chân hồng</small></figcaption>
+    </figure>
+    <figure>
+      <canvas data-pose="loop" width="720" height="800"></canvas>
+      <figcaption>Chuỗi animation<small>Lấy đà → nhảy → chạm đất (hộp quà nảy) → đứng → vẫy tay → đi bộ</small></figcaption>
+    </figure>
+  </div>
+  <div class="grid">
+    <figure><canvas data-pose="idle" width="500" height="560"></canvas><figcaption>Đứng yên<small>Thở nhẹ, thỉnh thoảng chớp mắt</small></figcaption></figure>
+    <figure><canvas data-pose="peek" width="500" height="560"></canvas><figcaption>Nhô ra khỏi logo<small>Mắt tròn, miệng "o"</small></figcaption></figure>
+    <figure><canvas data-pose="crouch" width="500" height="560"></canvas><figcaption>Lấy đà<small>Ngồi thu người, mắt &gt; &lt;</small></figcaption></figure>
+    <figure><canvas data-pose="up" width="500" height="560"></canvas><figcaption>Đang bay lên<small>Chóp mũ và đuôi khăn rủ xuống</small></figcaption></figure>
+    <figure><canvas data-pose="down" width="500" height="560"></canvas><figcaption>Đang rơi<small>Chóp mũ và đuôi khăn hất lên</small></figcaption></figure>
+    <figure><canvas data-pose="land" width="500" height="560"></canvas><figcaption>Chạm đất<small>Bẹp người, hộp quà bị nén rồi nảy lại</small></figcaption></figure>
+    <figure><canvas data-pose="wave" width="500" height="560"></canvas><figcaption>Vẫy tay<small>Mắt cười, một tay buông hộp quà</small></figcaption></figure>
+    <figure><canvas data-pose="walk" width="500" height="560"></canvas><figcaption>Đi bộ<small>Nhún người, chân bước thay nhau</small></figcaption></figure>
+  </div>
+</main>
+<script src="giant.js"></script>
+<script>
+(() => {
+  const { draw, H } = window.MooshiGiant;
+  const c01 = (x) => Math.max(0, Math.min(1, x));
+  let flip = false, paused = false, t = 0;
+  document.getElementById("flip").onclick = (e) => { flip = !flip; e.target.setAttribute("aria-pressed", flip); };
+  document.getElementById("pause").onclick = (e) => { paused = !paused; e.target.setAttribute("aria-pressed", paused); };
+
+  /** A spring that rings and settles, like the trailer's squash and gift spring. */
+  const spring = (k, d) => ({ q: 0, v: 0, step(to = 0) { this.v += -(this.q - to) * k; this.v *= d; this.q += this.v; } });
+
+  // per-card state: body squash + gift spring, simulated each frame
+  const cards = [...document.querySelectorAll("canvas[data-pose]")].map((cv) => ({
+    cv, ctx: cv.getContext("2d"), pose: cv.dataset.pose, sq: spring(0.22, 0.78), gift: spring(0.16, 0.9),
+  }));
+
+  /** What a card shows at frame f: the pose plus body offset, squash and tilt. */
+  function frameOf(card, f) {
+    const P = { t: f, hat: Math.sin(f * 0.05) * 0.06 }, sq = card.sq, gift = card.gift;
+    let dy = 0, rot = 0, breathe = true, dx = 0, right = false;
+    const blink = f % 170 < 7;
+    switch (card.pose) {
+      case "idle": P.eyes = blink ? "blink" : "open"; break;
+      case "peek": P.eyes = "wow"; P.mouth = "o"; P.feet = "air"; dy = -Math.abs(Math.sin(f * 0.08)) * 14; P.hat += 0.25; breathe = false; break;
+      case "crouch": P.eyes = "squint"; sq.q = 0.2; sq.v = 0; gift.q = Math.max(gift.q, 0.18); breathe = false; break;
+      case "up": P.eyes = "wow"; P.mouth = "o"; P.feet = "air"; P.hat += 0.5; P.tail = 0; sq.q = -0.12; sq.v = 0; rot = -6; breathe = false; break;
+      case "down": P.eyes = "wow"; P.mouth = "o"; P.feet = "air"; P.hat -= 0.6; P.tail = -0.8; rot = 6; breathe = false; break;
+      case "land": {
+        const k = f % 120;
+        if (k === 0) { sq.q = 0.42; sq.v = 0; gift.v += 0.42; } // same kick as the trailer's landing
+        if (k < 24) { P.eyes = "squint"; P.mouth = "o"; } else P.eyes = blink ? "blink" : "open";
+        P.hat += sq.v * 1.2; breathe = false; break;
+      }
+      case "wave": P.eyes = "happy"; P.mouth = "o"; P.wave = 1; rot = Math.sin(f * 0.3) * 4; break;
+      case "walk": { // strolls back and forth across the card, turning at each end
+        P.eyes = blink ? "blink" : "open"; walkPose(P, f);
+        const leg = 74, k = f % (2 * leg);
+        dx = (k < leg ? -1 + (2 * k) / leg : 1 - (2 * (k - leg)) / leg) * 55;
+        right = k < leg;
+        dy = -Math.abs(Math.sin(f * WALK_PH)) * 7; rot = Math.sin(f * WALK_PH) * 3; break;
+      }
+      case "loop": return loopFrame(card, f);
+    }
+    return { P, dy, rot, breathe, dx, right };
+  }
+  const WALK_PH = 0.19; // gait phase per frame; at ~1.5px/frame the planted foot doesn't slide
+  function walkPose(P, f) { P.feet = "walk"; P.ph = f * WALK_PH; P.hat += Math.sin(f * WALK_PH) * 0.1; }
+
+  /** The full sequence, 360 frames: crouch, leap, land, idle, wave, walk. */
+  function loopFrame(card, f) {
+    const k = f % 360, sq = card.sq, gift = card.gift, P = { t: f, hat: Math.sin(f * 0.05) * 0.06 };
+    let dy = 0, rot = 0, breathe = false, dx = 0, right = false;
+    const JUMP = [52, 100], peak = 210;
+    if (k < 40) { P.eyes = k % 170 > 30 && k % 170 < 37 ? "blink" : "open"; breathe = true; }
+    else if (k < JUMP[0]) { P.eyes = "squint"; sq.q = Math.max(sq.q, 0.2); gift.q = Math.max(gift.q, 0.18); }
+    else if (k < JUMP[1]) {
+      if (k === JUMP[0]) { sq.q = -0.25; gift.v -= 0.16; }
+      const u = (k - JUMP[0]) / (JUMP[1] - JUMP[0]);
+      dy = -4 * peak * u * (1 - u);
+      const vy = -4 * peak * (1 - 2 * u) / (JUMP[1] - JUMP[0]);
+      P.eyes = "wow"; P.mouth = "o"; P.feet = "air";
+      P.hat += Math.max(-0.75, Math.min(0.6, -vy * 0.045));
+      P.tail = -Math.max(0, Math.min(0.9, vy * 0.05));
+      rot = -8 * Math.cos(u * Math.PI);
+    } else {
+      if (k === JUMP[1]) { sq.q = 0.42; sq.v = 0; gift.v += 0.42; }
+      const s = k - JUMP[1];
+      if (s < 24) { P.eyes = "squint"; P.mouth = "o"; }
+      else if (s < 110) { P.eyes = s % 90 > 70 && s % 90 < 77 ? "blink" : "open"; breathe = true; }
+      else if (s < 190) { P.eyes = "happy"; P.mouth = "o"; P.wave = c01((s - 110) / 10) * c01((190 - s) / 10); rot = Math.sin(f * 0.3) * 4; }
+      else { // a short stroll out and back, ending where it started
+        walkPose(P, f);
+        const w = s - 190; right = w >= 35;
+        dx = -(w < 35 ? w : 70 - w) * 2.1;
+        dy = -Math.abs(Math.sin(f * WALK_PH)) * 7; rot = Math.sin(f * WALK_PH) * 3;
+      }
+      P.hat += sq.v * 1.2;
+    }
+    return { P, dy, rot, breathe, dx, right };
+  }
+
+  function render(card) {
+    const { cv, ctx } = card;
+    const { P, dy, rot, breathe, dx = 0, right = false } = frameOf(card, t);
+    card.sq.step(); card.gift.step();
+    P.gq = card.gift.q; P.gv = card.gift.v;
+    const w = cv.width, h = cv.height, u = (h * 0.78) / H, floor = h * 0.93;
+    ctx.clearRect(0, 0, w, h);
+    const bg = ctx.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, "#d9f1ff"); bg.addColorStop(0.55, "#efe3ff"); bg.addColorStop(1, "#ffe6f1");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#fbeef8"; ctx.fillRect(0, floor, w, h - floor);
+    const air = dy < -1;
+    ctx.fillStyle = `rgba(120,70,170,${air ? 0.1 : 0.18})`;
+    ctx.beginPath(); ctx.ellipse(w / 2 + dx, floor - 2, 200 * u * (air ? 0.8 : 1), 22 * u, 0, 0, Math.PI * 2); ctx.fill();
+    const q = card.sq.q, b = breathe ? Math.sin(t * 0.07) : 0;
+    ctx.save();
+    ctx.translate(w / 2 + dx, floor + dy);
+    ctx.scale((1 + q * 0.5) * (1 + b * 0.015), (1 - q) * (1 - b * 0.02));
+    ctx.translate(0, -H * u * 0.4); ctx.rotate((rot * Math.PI) / 180); ctx.translate(0, H * u * 0.4);
+    ctx.scale(flip !== right ? -u : u, u);
+    draw(ctx, P);
+    ctx.restore();
+  }
+
+  function tick() {
+    if (!paused) { t++; for (const c of cards) render(c); }
+    requestAnimationFrame(tick);
+  }
+  for (const c of cards) render(c);
+  requestAnimationFrame(tick);
+  window.review = { seek(f) { t = f; for (const c of cards) render(c); }, pause(v = true) { paused = v; } };
+})();
+</script>
+</body>
+</html>

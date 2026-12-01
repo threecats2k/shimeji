@@ -25,6 +25,7 @@
 <canvas id="c"></canvas>
 <div id="loading">Loading…</div>
 <div id="hud"></div>
+<script src="giant.js"></script>
 <script>
 /*
  * Mooshi Play Store trailer — logo scene with pets raining down, then playing around it.
@@ -93,7 +94,16 @@
 
   // ---------- config ----------
   const qs = new URLSearchParams(location.search);
-  const W = 1920, H = 1080, FPS = 60;
+  // ?layout=phone: a portrait 720×1530 take for the inside of an iPhone screen (trailer 2). Same scene,
+  // stacked vertically, with room left for an HTML status bar on top and a dock under the clouds.
+  const PHONE = qs.get("layout") === "phone";
+  const W = PHONE ? 720 : 1920, H = PHONE ? 1530 : 1080, FPS = 60;
+  const CX = W / 2;
+  const TOP = PHONE ? 100 : 0;          // status bar strip: heads stay below it
+  const CLOUD_H = PHONE ? 1330 : H;     // baseline of the cloud bank (the dock covers what's under it)
+  const FLOOR_SCAN = CLOUD_H - 190;     // the cloud floor never rises above this
+  const UI = PHONE ? 1.3 : 1;           // bubbles, emoji and stars read bigger on the small screen
+  const LOW_RIBBON = !PHONE;            // landscape: the ribbon hangs just over the floor (low ceiling)
   const DUR_S = clamp(parseFloat(qs.get("dur")) || 30, 8, 180);
   const DURATION = Math.round(DUR_S * FPS);
   const PET_START = Math.round(1.9 * FPS);
@@ -101,11 +111,11 @@
   // The giant hamster from the icon
   const F_SHAKE = Math.round(5.4 * FPS), F_POP = Math.round(5.9 * FPS); // icon trembles, then it pops out
   const RISE_F = 28, CROUCH_F = 10;     // frames to climb half out of the icon, then crouch before the leap
-  const GIANT_X = 1575;                 // first landing spot: right-hand floor
+  const GIANT_X = PHONE ? 545 : 1575;   // first landing spot: right-hand floor
+  const GIANT_WALK = 1.4, WALK_PH = 0.28; // stroll speed (px/frame) and the step rate that keeps its feet from sliding
   const GIANT_REST = [165, 200];        // frames on the floor before leaping somewhere else (~3s)
   const GG = 0.7;                       // the giant falls a bit heavier
-  const HAM_ART = { x: 66, y: 37, w: 393, h: 433, size: 476 }; // where hamster.png sits inside icon.png
-  const S = 156;              // pet draw size (px)
+  const S = PHONE ? 132 : 156; // pet draw size (px)
   const HW = S * 0.27;        // pet half body width for collision
   const WALL_LO = 0.3, WALL_HI = 0.55; // side probes, as a fraction of S above the feet
   const G = 0.55;             // gravity px/frame²
@@ -116,15 +126,20 @@
 
   // Layout follows the reference artwork (1536×864 scaled to 1920×1080), with a little more
   // room between icon and title so standing pets don't cover the icon.
-  const ICON_BOX = { x: 960 - 150, y: 180, w: 300, h: 300, r: 70, border: 12 };
-  const TITLE = "Mooshi", TITLE_TARGET_W = 455, TITLE_BASE = 718;
-  const RIB_TEXT = "Shimeji Screen Pets", RIB_TARGET_W = 468;
-  const RB = { cx: 960, cy: 806, hw: 0, h: 76, arch: 10, tailIn: 46, tailOut: 46, tailDy: 22, notch: 22, droop: 8 };
+  const ICON_BOX = PHONE
+    ? { x: CX - 130, y: 330, w: 260, h: 260, r: 60, border: 11 }
+    : { x: 960 - 150, y: 180, w: 300, h: 300, r: 70, border: 12 };
+  const TITLE = "Mooshi", TITLE_TARGET_W = PHONE ? 390 : 455, TITLE_BASE = PHONE ? 790 : 718;
+  const RIB_TEXT = "Shimeji Screen Pets", RIB_TARGET_W = PHONE ? 330 : 468;
+  const RB = { cx: CX, cy: PHONE ? 878 : 806, hw: 0, h: PHONE ? 68 : 76, arch: 10, tailIn: 46, tailOut: 46, tailDy: 22, notch: 22, droop: 8 };
+  const THUD_R = Math.min(520, W * 0.7);
+  const GLOW = PHONE ? { y: 600, r: 480 } : { y: 480, r: 600 };
 
   let seed = parseInt(qs.get("seed"), 10);
   if (!Number.isFinite(seed)) seed = (Math.random() * 1e6) | 0;
   const LOOP = qs.get("loop") === "1";
   if (qs.get("hud") === "0") document.body.classList.add("nohud");
+  if (PHONE) document.body.style.background = "#efe2fb";
 
   const canvas = document.getElementById("c");
   canvas.width = W; canvas.height = H;
@@ -159,10 +174,8 @@
   const SKINS_FULL = FULL.map(fullSkin);
   const SKINS_STILL = STILL.map(stillSkin);
   const ICON = img("icon.png");
-  const HAMSTER = img("hamster-body.png"); // the hamster cut out of the icon art, gift painted out
-  const HAM_PAW = img("hamster-paw.png");  // its right paw, drawn back over the gift
-  // The gift it holds is redrawn in code (see makeGift) so it can squash like a spring.
-  const GIFT = { x: 54, y: 224, w: 138, h: 156, ax: 123, ay: 374 }; // box in hamster px; (ax, ay) = bottom centre
+  // The giant is a mooshi shimeji in the icon's Christmas outfit, drawn in code by giant.js
+  // (review every pose at giant.html).
   const STAR = img(SPR + "dizzy_star.webp");
 
   // ---------- scene elements ----------
@@ -188,7 +201,15 @@
     const b = bgCanvas.getContext("2d");
     b.fillStyle = "#e9dcfb";
     b.fillRect(0, 0, W, H);
-    const blobs = [
+    const blobs = PHONE ? [
+      [40, 170, 680, "rgba(130,238,240,0.95)"],
+      [430, 40, 480, "rgba(170,215,255,0.65)"],
+      [720, 300, 640, "rgba(244,186,236,0.80)"],
+      [660, 1280, 620, "rgba(255,240,165,0.85)"],
+      [60, 1120, 600, "rgba(250,190,228,0.70)"],
+      [360, 760, 480, "rgba(240,222,255,0.60)"],
+      [560, 620, 380, "rgba(250,205,240,0.45)"],
+    ] : [
       [180, 120, 950, "rgba(130,238,240,0.95)"],
       [620, 60, 700, "rgba(170,215,255,0.65)"],
       [1750, 90, 950, "rgba(244,186,236,0.80)"],
@@ -205,14 +226,15 @@
       b.fillRect(0, 0, W, H);
     }
     const r = mulberry32(99);
-    for (let i = 0; i < 140; i++) {
+    const nDots = Math.round((140 * W * H) / (1920 * 1080));
+    for (let i = 0; i < nDots; i++) {
       b.fillStyle = `rgba(255,255,255,${0.25 + r() * 0.5})`;
-      b.beginPath(); b.arc(r() * W, r() * H * 0.8, 0.8 + r() * 1.8, 0, 7); b.fill();
+      b.beginPath(); b.arc(r() * W, r() * CLOUD_H * 0.8, (0.8 + r() * 1.8) * UI, 0, 7); b.fill();
     }
     const back = mk(W, H), k = back.getContext("2d");
     const rc = mulberry32(7);
     for (let x = -80; x < W + 120; x += 105 + rc() * 40) {
-      const rr = 110 + rc() * 70, cy = H - 30 + rc() * 40;
+      const rr = 110 + rc() * 70, cy = CLOUD_H - 30 + rc() * 40;
       cloudPuff(k, x, cy, rr, "rgba(255,236,248,0.95)", "rgba(246,210,238,0.9)");
     }
     b.save(); b.filter = "blur(3px)"; b.globalAlpha = 0.85; b.drawImage(back, 0, -40); b.restore();
@@ -221,13 +243,15 @@
     const cc = cloudCanvas.getContext("2d");
     const rf = mulberry32(11);
     for (let x = -60; x < W + 120; x += 95 + rf() * 50) {
-      const rr = 125 + rf() * 60, cy = H + 52 + rf() * 26;
+      const rr = 125 + rf() * 60, cy = CLOUD_H + 52 + rf() * 26;
       cloudPuff(cc, x, cy, rr, "#ffffff", "rgba(252,228,246,1)");
     }
+    if (CLOUD_H < H) { cc.fillStyle = "rgba(252,228,246,1)"; cc.fillRect(0, CLOUD_H + 60, W, H - CLOUD_H - 60); } // under the dock
 
     const rs = mulberry32(5);
-    for (let i = 0; i < 46; i++) {
-      sparkles.push({ x: rs() * W, y: rs() * H * 0.78, r: 6 + rs() * 16, ph: rs() * 6.28, sp: 0.03 + rs() * 0.05 });
+    const nSparks = PHONE ? 26 : 46;
+    for (let i = 0; i < nSparks; i++) {
+      sparkles.push({ x: rs() * W, y: TOP + rs() * (CLOUD_H * 0.78 - TOP), r: (6 + rs() * 16) * UI, ph: rs() * 6.28, sp: 0.03 + rs() * 0.05 });
     }
     starSprite = mk(96, 96);
     const s = starSprite.getContext("2d");
@@ -309,7 +333,7 @@
     const track = -FS * 0.012;
     const widths = [...TITLE].map((ch) => m.measureText(ch).width);
     const total = widths.reduce((a, b) => a + b, 0) + track * (TITLE.length - 1);
-    let x = 960 - total / 2;
+    let x = CX - total / 2;
     const wordL = x, wordR = x + total;
     [...TITLE].forEach((ch, i) => {
       const w = widths[i];
@@ -542,7 +566,7 @@
   }
 
   /** The strip of floor under the ribbon: fine to land on when knocked flat, not a place to hang out. */
-  function underRibbon(x, id) { return id === cloudElem.id && Math.abs(x - RB.cx) < RB.hw + RB.tailOut + 60; }
+  function underRibbon(x, id) { return LOW_RIBBON && id === cloudElem.id && Math.abs(x - RB.cx) < RB.hw + RB.tailOut + 60; }
   /** Enough sky straight above to jump from here (the floor under the ribbon has a low ceiling). */
   function openAbove(x, y) {
     for (let k = 6; k < S * 0.95; k += 6) if (solid(x, y - k)) return false;
@@ -620,20 +644,23 @@
     const textSafe = (x) => x < wordL - HW * 0.6 || x > wordR + HW * 0.6;
     const grip = (r) => [0.15, WALL_LO, WALL_HI].every((f) => solid(r.x + r.side * (HW + 3), r.y - S * f));
     const iconSide = (r) => r.y > ICON_BOX.y + S * 0.75 && r.y < ICON_BOX.y + ICON_BOX.h - 30 && grip(r);
-    const cloud = { kind: "cloud", face: 0, ok: (r) => r.x > 120 && r.x < W - 120 };
-    return [
-      { hero: true, kind: "icon", face: 0, ok: (r) => Math.abs(r.x - 960) < 45 },
+    const edgeM = PHONE ? 70 : 120;
+    const cloud = { kind: "cloud", face: 0, ok: (r) => r.x > edgeM && r.x < W - edgeM };
+    const all = [
+      { hero: true, kind: "icon", face: 0, ok: (r) => Math.abs(r.x - CX) < 45 },
       { kind: "icon", face: 1, wall: true, ok: iconSide },
       { kind: "icon", face: -1, wall: true, ok: iconSide },
       { kind: "letter", face: 0, ok: () => true, fallback: cloud },
       { kind: "letter", face: 0, ok: () => true, fallback: cloud },
       { kind: "letter", face: 1, wall: true, ok: (r) => r.id === first.id && grip(r) },
       { kind: "letter", face: -1, wall: true, ok: (r) => r.id === last.id && grip(r) },
-      { kind: "ribbon", face: 0, ok: (r) => r.x < 960 && textSafe(r.x), fallback: cloud },
-      { kind: "ribbon", face: 0, ok: (r) => r.x > 960 && textSafe(r.x), fallback: cloud },
+      { kind: "ribbon", face: 0, ok: (r) => r.x < CX && textSafe(r.x), fallback: cloud },
+      { kind: "ribbon", face: 0, ok: (r) => r.x > CX && textSafe(r.x), fallback: cloud },
       { ...cloud, dizzy: true },
       cloud,
     ];
+    // the phone screen is narrow: fewer pets (icon top and both sides, two letter tops, two on the floor)
+    return PHONE ? [0, 1, 2, 3, 4, 9, 10].map((i) => all[i]) : all;
   }
   /** Run one climbing pet alone and return where it ends up on top of the wall, or null. */
   function predictClimb(pl) {
@@ -661,7 +688,7 @@
         if (pass === 2) { if (!goal.fallback) break; goal = { ...goal.fallback, dizzy: false }; }
         const minD = pass === 0 ? S * 0.85 : S * 0.65;
         for (let t = 0; t < 6000; t++) {
-          const x0 = 90 + rng() * (W - 180);
+          const x0 = PHONE ? 46 + rng() * (W - 92) : 90 + rng() * (W - 180);
           const vx = goal.wall ? (rng() < 0.5 ? -1 : 1) * (2 + rng() * 6) : (rng() - 0.5) * 7;
           const vy = rng() * 3;
           const r = simulateFrom(x0, -S * 0.2, vx, vy);
@@ -754,7 +781,7 @@
       this.state = "rest";
       this.act = "idle";
       this.timer = first ? this.rand(70, 130) : this.rand(15, 45);
-      if (first) this.dir = this.x < 960 ? 1 : -1;
+      if (first) this.dir = this.x < CX ? 1 : -1;
       if (this.rng() < (first ? 0.3 : 0.12)) this.say(this.phrase());
       // landed on top of someone (unplanned drop): shuffle away from them
       const near = pets.find((o) => o !== this && o.state !== "wait" && Math.hypot(o.x - this.x, o.y - this.y) < S * 0.65);
@@ -815,7 +842,7 @@
         // (a long escape jump across the screen needs a tall arc)
         const lift = Math.abs(dx) > 720 ? 160 + this.rng() * 160 : dy > 80 ? 18 + this.rng() * 60 : 50 + this.rng() * 100;
         const peak = Math.min(this.y, s.y) - lift;
-        if (peak < S * 0.75) continue; // keep the head on screen
+        if (peak < TOP + S * 0.75) continue; // keep the head on screen
         const vy0 = -Math.sqrt(2 * G * (this.y - peak));
         const T = -vy0 / G + Math.sqrt((2 * Math.max(1, s.y - peak)) / G);
         const vx = dx / T;
@@ -1005,7 +1032,7 @@
         case "climb": {
           this.y -= 1.3;
           if (this.edgeClimb) {
-            if (--this.timer <= 0 || this.y < S + 50) { this.launch(-this.side * this.rand(2.5, 4.5), -3); this.say(this.phrase(), 70); }
+            if (--this.timer <= 0 || this.y < TOP + S + 50) { this.launch(-this.side * this.rand(2.5, 4.5), -3); this.say(this.phrase(), 70); }
             break;
           }
           if (solid(this.x, this.y - S * 0.95)) { this.launch(-this.side * 2, 0); break; } // something overhead
@@ -1078,7 +1105,7 @@
         for (let k = 0; k < 3; k++) {
           const a = this.t * 0.12 + k * 2.094;
           const px = x + Math.cos(a) * S * 0.3, py = y - S * (this.state === "down" ? 0.5 : 0.86) + Math.sin(a) * S * 0.08;
-          if (STAR.naturalWidth) ctx.drawImage(STAR, px - 16, py - 16, 32, 32);
+          if (STAR.naturalWidth) ctx.drawImage(STAR, px - 16 * UI, py - 16 * UI, 32 * UI, 32 * UI);
         }
       }
     }
@@ -1093,10 +1120,10 @@
   function drawBubbleAt(ctx, bx, by, b) {
       const a = Math.min(1, b.life / 8, (b.max - b.life) / 10);
       const pop = easeOutBack(c01(b.life / 12), 2.4);
-      const x = clamp(bx, 90, W - 90), y = Math.max(70, by);
+      const x = clamp(bx, 90 * UI, W - 90 * UI), y = Math.max(TOP + 70 * UI, by);
       ctx.save();
       ctx.globalAlpha = a;
-      ctx.translate(x, y); ctx.scale(pop, pop);
+      ctx.translate(x, y); ctx.scale(pop * UI, pop * UI);
       ctx.font = `700 34px ${FONT}`;
       const w = Math.max(62, ctx.measureText(b.text).width + 38), h = 56;
       ctx.shadowColor = "rgba(120,80,200,0.25)"; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
@@ -1107,90 +1134,6 @@
       ctx.fillStyle = "#7b5cf0"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(b.text, 0, -h / 2 + 1);
       ctx.restore();
-  }
-
-  // ---------- the gift box (redrawn to match the icon art) ----------
-  let giftCanvas = null;
-  function makeGift() {
-    const R = 3; // render at 3x hamster px so squashing stays crisp
-    const c = mk(GIFT.w * R, GIFT.h * R), k = c.getContext("2d");
-    k.scale(R, R); k.translate(-GIFT.x, -GIFT.y);
-    const OUT = "#3b2116";
-    k.lineJoin = "round"; k.lineCap = "round";
-    // box
-    const bx = 58, by = 270, bw = 130, bh = 104;
-    roundRect(k, bx, by, bw, bh, 8);
-    const gb = k.createLinearGradient(0, by, 0, by + bh);
-    gb.addColorStop(0, "#5aa652"); gb.addColorStop(0.45, "#3d8c40"); gb.addColorStop(1, "#2a6a31");
-    k.fillStyle = gb; k.fill();
-    k.save(); k.clip();
-    const side = k.createLinearGradient(bx, 0, bx + bw, 0); // rounded sides
-    side.addColorStop(0, "rgba(10,40,15,0.35)"); side.addColorStop(0.18, "rgba(10,40,15,0)");
-    side.addColorStop(0.82, "rgba(10,40,15,0)"); side.addColorStop(1, "rgba(10,40,15,0.35)");
-    k.fillStyle = side; k.fillRect(bx, by, bw, bh);
-    k.fillStyle = "rgba(255,255,255,0.16)"; k.fillRect(bx, by, bw, 14); // lid edge catching light
-    // snowflakes + snow dots
-    k.strokeStyle = "rgba(236,248,228,0.92)"; k.lineWidth = 2.2;
-    const flake = (cx, cy, r) => {
-      for (let a = 0; a < 3; a++) {
-        const t = (a * Math.PI) / 3 + Math.PI / 2;
-        const dx = Math.cos(t) * r, dy = Math.sin(t) * r;
-        k.beginPath(); k.moveTo(cx - dx, cy - dy); k.lineTo(cx + dx, cy + dy); k.stroke();
-        for (const s of [-1, 1]) { // little V at each end
-          const ex = cx + s * dx * 0.7, ey = cy + s * dy * 0.7;
-          for (const b of [-0.6, 0.6]) {
-            k.beginPath(); k.moveTo(ex, ey);
-            k.lineTo(ex + Math.cos(t + b + (s < 0 ? Math.PI : 0)) * r * 0.32, ey + Math.sin(t + b + (s < 0 ? Math.PI : 0)) * r * 0.32);
-            k.stroke();
-          }
-        }
-      }
-    };
-    flake(83, 328, 13); flake(156, 334, 13);
-    const sprig = (cx, cy, r) => { // the "Y" ornament on the right face
-      k.beginPath(); k.moveTo(cx, cy + r); k.lineTo(cx, cy - r * 0.2);
-      k.moveTo(cx, cy); k.lineTo(cx - r * 0.6, cy - r * 0.8);
-      k.moveTo(cx, cy); k.lineTo(cx + r * 0.6, cy - r * 0.8); k.stroke();
-    };
-    sprig(156, 300, 9);
-    k.fillStyle = "rgba(236,248,228,0.85)";
-    for (const [x, y, r] of [[70, 290, 1.8], [96, 300, 1.4], [72, 356, 1.6], [98, 360, 1.3], [88, 286, 1.2], [140, 296, 1.5],
-      [176, 300, 1.7], [172, 352, 1.4], [142, 364, 1.6], [180, 330, 1.2], [64, 320, 1.3], [102, 340, 1.2]]) {
-      k.beginPath(); k.arc(x, y, r, 0, Math.PI * 2); k.fill();
-    }
-    k.restore();
-    roundRect(k, bx, by, bw, bh, 8); k.lineWidth = 3.2; k.strokeStyle = OUT; k.stroke();
-    // vertical ribbon
-    const rx = 105, rw = 26;
-    k.beginPath(); k.rect(rx, by - 2, rw, bh + 2);
-    const gr = k.createLinearGradient(rx, 0, rx + rw, 0);
-    gr.addColorStop(0, "#b8352a"); gr.addColorStop(0.45, "#e6573c"); gr.addColorStop(1, "#b02f25");
-    k.fillStyle = gr; k.fill();
-    k.lineWidth = 2.6; k.strokeStyle = OUT;
-    k.beginPath(); k.moveTo(rx, by); k.lineTo(rx, by + bh); k.moveTo(rx + rw, by); k.lineTo(rx + rw, by + bh); k.stroke();
-    // bow: two loops, tails and a knot
-    const loop = (cx, cy, rx2, ry2, rot) => {
-      k.save(); k.translate(cx, cy); k.rotate(rot);
-      k.beginPath(); k.ellipse(0, 0, rx2, ry2, 0, 0, Math.PI * 2);
-      const g2 = k.createRadialGradient(-rx2 * 0.35, -ry2 * 0.45, 2, 0, 0, rx2 * 1.1);
-      g2.addColorStop(0, "#fba277"); g2.addColorStop(0.45, "#e5513a"); g2.addColorStop(1, "#b2301f");
-      k.fillStyle = g2; k.fill(); k.lineWidth = 3; k.strokeStyle = OUT; k.stroke();
-      k.beginPath(); k.ellipse(rx2 * 0.35 * Math.sign(-cx + 124), ry2 * 0.2, rx2 * 0.35, ry2 * 0.45, 0, 0, Math.PI * 2);
-      k.fillStyle = "rgba(130,25,18,0.45)"; k.fill();
-      k.restore();
-    };
-    k.fillStyle = "#c93f2c"; k.lineWidth = 2.6; k.strokeStyle = OUT;
-    for (const s of [-1, 1]) { // tails
-      k.beginPath(); k.moveTo(124 + s * 4, 262); k.lineTo(124 + s * 26, 284); k.lineTo(124 + s * 16, 288); k.lineTo(124 + s * 1, 268); k.closePath();
-      k.fill(); k.stroke();
-    }
-    loop(98, 248, 22, 16, -0.35);
-    loop(152, 247, 23, 16, 0.3);
-    k.beginPath(); k.ellipse(124, 260, 11, 10, 0, 0, Math.PI * 2);
-    const gk = k.createRadialGradient(120, 256, 1, 124, 260, 12);
-    gk.addColorStop(0, "#f58a62"); gk.addColorStop(1, "#c23a28");
-    k.fillStyle = gk; k.fill(); k.lineWidth = 3; k.strokeStyle = OUT; k.stroke();
-    return c;
   }
 
   // ---------- the giant hamster from the icon ----------
@@ -1211,7 +1154,7 @@
   /** Top of the cloud floor at x (ignoring the ribbon above it). */
   function floorTop(x) {
     x = clamp(x | 0, 0, W - 1);
-    for (let y = 890; y < H; y++) if (MASK[y * W + x] === cloudElem.id) return y;
+    for (let y = FLOOR_SCAN; y < H; y++) if (MASK[y * W + x] === cloudElem.id) return y;
     return H - 2;
   }
   /** Send pets flying away from fromX to free spots on the floor, nearest ones first. */
@@ -1223,7 +1166,7 @@
     list.sort((a, b) => Math.abs(a.x - fromX) - Math.abs(b.x - fromX));
     for (const p of list) {
       const away = p.x >= fromX ? 1 : -1;
-      const want = clamp(p.x + away * (120 + rng() * 320), 90, W - 90);
+      const want = clamp(p.x + away * (120 + rng() * 320) * (PHONE ? 0.6 : 1), 90, W - 90);
       let slot = null;
       for (const gap of [S * 0.8, S * 0.6, S * 0.42]) { // the floor fills up: squeeze closer before overlapping
         for (let d = 0; d < W && slot === null; d += 6) {
@@ -1237,26 +1180,26 @@
       if (slot === null) slot = want;
       taken.push(slot);
       const dist = Math.abs(p.x - fromX);
-      const lift = (liftLo + (liftHi - liftLo) * clamp(1 - dist / 1400, 0.25, 1)) * (0.85 + rng() * 0.3);
+      const lift = (liftLo + (liftHi - liftLo) * clamp(1 - dist / (PHONE ? W * 0.73 : 1400), 0.25, 1)) * (0.85 + rng() * 0.3);
       p.knock(slot, floorTop(slot), Math.round(dist / 45), lift);
     }
   }
   class Giant {
     constructor() {
-      const k = (ICON_BOX.w - 2 * ICON_BOX.border) / HAM_ART.size; // same scale as in the icon
-      this.w = HAM_ART.w * k; this.h = HAM_ART.h * k;
-      this.home = {
-        x: ICON_BOX.x + ICON_BOX.border + (HAM_ART.x + HAM_ART.w / 2) * k,
-        y: ICON_BOX.y + ICON_BOX.border + (HAM_ART.y + HAM_ART.h) * k,
-      };
+      this.h = ICON_BOX.h - 2 * ICON_BOX.border; // as tall as the icon art, hat included
+      this.u = this.h / MooshiGiant.H; this.w = 460 * this.u;
+      // starts hidden behind the icon, then climbs out over its top edge
+      this.home = { x: ICON_BOX.x + ICON_BOX.w / 2, y: ICON_BOX.y + ICON_BOX.h - 6 };
+      this.peekY = Math.max(ICON_BOX.y + 40, this.h + 6); // face out over the top edge, hat still on screen
+      this.landF = -999;
       this.x = this.home.x; this.y = this.home.y;
-      this.HW = this.w * 0.36; this.R = this.w * 0.44;
+      this.HW = this.w * 0.42; this.R = this.w * 0.46; // half its body width; reach of a landing
       this.state = "inside"; this.t = 0; this.sq = 0; this.sqv = 0; this.rot = 0; this.dir = -1;
       this.act = "idle"; this.timer = 0; this.bubble = null; this.j = null;
       this.rng = mulberry32(seed * 31 + 5);
       this.base = GIANT_X; this.next = Infinity; this.target = null;
       this.gq = 0; this.gv = 0; // gift spring: + squashed, - stretched
-      if (!GIANT_FITS) GIANT_FITS = giantFits(this.h, this.HW);
+      if (!GIANT_FITS) GIANT_FITS = giantFits(this.h, PHONE ? this.w * 0.55 : this.HW); // phone: keep the hat on screen
     }
     rand(a, b) { return a + this.rng() * (b - a); }
     onFloor() { return this.state === "rest" || this.state === "hop" || this.state === "prep"; }
@@ -1287,7 +1230,7 @@
       switch (this.state) {
         case "inside":
           if (frame >= F_POP) {
-            this.state = "rise"; this.t = 0;
+            this.state = "rise"; this.t = 0; this.dir = 1;
             for (let i = 0; i < 6; i++) emoji(this.home.x + (this.rng() - 0.5) * this.w, ICON_BOX.y + 30 + this.rng() * 60, "✨", this.rng);
             // the pets sitting on the icon get shoved off
             knockPets(pets.filter((p) => p.support === iconElem.id && p.state !== "wait"), this.home.x, this.rng, 110, 200);
@@ -1295,7 +1238,7 @@
           break;
         case "rise": {
           const k = c01(this.t / RISE_F);
-          this.y = this.home.y - this.h * 0.5 * easeOutBack(k, 1.6);
+          this.y = this.home.y + (this.peekY - this.home.y) * easeOutBack(k, 1.6);
           this.rot = Math.sin(this.t * 0.55) * 4 * (1 - k);
           if (k >= 1) { this.state = "crouch"; this.t = 0; }
           break;
@@ -1304,7 +1247,7 @@
           this.sq = Math.max(this.sq, 0.2);
           this.gq = Math.max(this.gq, 0.18);
           if (this.t >= CROUCH_F) {
-            this.j = this.arc(GIANT_X, floorTop(GIANT_X), 70);
+            this.j = this.arc(GIANT_X, floorTop(GIANT_X), Math.max(8, this.y - this.h - 14)); // low: the hat stays on screen
             this.state = "fly"; this.sq = -0.25; this.dir = 1;
             this.gv -= 0.16;
           }
@@ -1315,7 +1258,7 @@
           break;
         case "rest":
           if (this.act === "walk") { // a short stroll around where it landed
-            const nx = this.x + this.dir * 1.4;
+            const nx = this.x + this.dir * GIANT_WALK;
             const ny = this.groundAt(nx, this.y);
             const crowd = pets.some((o) => o.state !== "wait" && Math.abs(o.y - this.y) < S * 0.6 &&
               Math.abs(o.x - nx) < this.HW + S * 0.38 && Math.abs(o.x - nx) < Math.abs(o.x - this.x));
@@ -1330,7 +1273,7 @@
           this.gq = Math.max(this.gq, 0.18);
           if (this.t >= 10) {
             // crossing to the other side: arc high, over the title rather than through it
-            const far = Math.abs(this.target.x - this.x) > 700;
+            const far = Math.abs(this.target.x - this.x) > 700 && LOW_RIBBON;
             this.j = this.arc(this.target.x, this.target.y, far ? 400 + this.rng() * 60 : 150 + this.rng() * 80);
             this.state = "leap"; this.sq = -0.25;
             this.gv -= 0.16;
@@ -1362,9 +1305,9 @@
       let tx = null;
       for (let a = 0; a < 60; a++) {
         const x = 40 + ((this.rng() * (W - 80)) | 0);
-        if (!GIANT_FITS[x] || Math.abs(x - this.x) < 300) continue;
+        if (!GIANT_FITS[x] || Math.abs(x - this.x) < Math.min(300, W * 0.3)) continue;
         tx = x;
-        if (!pets.some((p) => p.state !== "wait" && p.y > 850 && Math.abs(p.x - x) < this.HW + S * 0.45)) break;
+        if (!pets.some((p) => p.state !== "wait" && p.y > FLOOR_SCAN - 40 && Math.abs(p.x - x) < this.HW + S * 0.45)) break;
       }
       if (tx === null) tx = this.x;
       this.target = { x: tx, y: floorTop(tx) };
@@ -1374,7 +1317,7 @@
       const tx = this.target.x;
       this.target = null;
       this.base = this.x;
-      knockPets(pets.filter((p) => ["rest", "dizzy", "down", "getup"].includes(p.state) && p.y > 850 &&
+      knockPets(pets.filter((p) => ["rest", "dizzy", "down", "getup"].includes(p.state) && p.y > FLOOR_SCAN - 40 &&
         Math.abs(p.x - tx) < this.HW + S * 0.45), tx, this.rng, 110, 200);
       this.thud();
       this.next = frame + this.rand(GIANT_REST[0], GIANT_REST[1]);
@@ -1386,7 +1329,7 @@
     /** The big landing after the leap: shake, shockwave, everyone goes flying. */
     impact() {
       this.state = "rest"; this.act = "idle"; this.timer = 100; this.rot = 0;
-      this.sq = 0.42;
+      this.sq = 0.42; this.landF = frame;
       this.gv += 0.42; // the gift gets squashed flat and boings back
       shakeAmp = 22;
       rings.push({ x: this.x, y: this.y, t: 0, big: true });
@@ -1400,51 +1343,67 @@
     /** A small hop landing: a little shake and the floor pets nearby bounce. */
     thud() {
       this.state = "rest"; this.act = "idle"; this.timer = this.rand(40, 90);
-      this.sq = 0.3; shakeAmp = Math.max(shakeAmp, 7);
+      this.sq = 0.3; shakeAmp = Math.max(shakeAmp, 7); this.landF = frame;
       this.gv += 0.3;
       rings.push({ x: this.x, y: this.y, t: 0, big: false });
       for (let i = 0; i < 6; i++) particles.push({ kind: "puff", x: this.x + (this.rng() - 0.5) * this.w * 0.8, y: this.y, vx: (this.rng() - 0.5) * 8, vy: -this.rng() * 2, life: 0, max: 28, r: 9 + this.rng() * 8 });
       for (const p of pets) {
         const d = Math.abs(p.x - this.x);
-        if (p.state === "rest" && p.act !== "crouch" && elems[p.support] === cloudElem && d < 520) p.hop(-5 - 5 * (1 - d / 520));
+        if (p.state === "rest" && p.act !== "crouch" && elems[p.support] === cloudElem && d < THUD_R) p.hop(-5 - 5 * (1 - d / THUD_R));
       }
     }
+    /** Face, limbs and the swing of the hat and scarf for this frame. */
+    pose() {
+      const P = { eyes: "open", mouth: "w", hat: Math.sin(this.t * 0.05) * 0.06, tail: 0, feet: "sit", ph: 0, wave: 0, t: this.t, gq: this.gq, gv: this.gv };
+      const airborne = this.state === "fly" || this.state === "leap" || this.state === "hop";
+      let vx = 0, vy = 0;
+      if (airborne && this.j) { vx = this.j.vx; vy = this.j.vy0 + GG * this.j.t; }
+      if (this.state === "rise") vy = this.t < RISE_F * 0.6 ? -9 : 3;
+      // the hat tip and scarf tail lag behind: rising droops them, falling flips them up
+      P.hat += clamp(-vy * 0.045, -0.75, 0.6) + this.sqv * 1.2;
+      P.tail = -clamp(vy * 0.05, 0, 0.9) - Math.min(0.5, Math.abs(vx) * 0.03);
+      const since = frame - this.landF, talking = this.bubble && this.bubble.life < 45;
+      switch (this.state) {
+        case "rise": P.eyes = "wow"; P.mouth = "o"; P.feet = "air"; break;
+        case "crouch": case "prep": P.eyes = "squint"; break;
+        case "fly": case "leap": P.eyes = "wow"; P.mouth = "o"; P.feet = "air"; break;
+        case "hop": P.eyes = "happy"; P.mouth = "o"; P.feet = "air"; break;
+        default:
+          if (since < 24) { P.eyes = "squint"; P.mouth = "o"; }
+          else if (this.act === "wave") { P.eyes = "happy"; P.mouth = "o"; P.wave = c01((80 - this.timer) / 10) * c01(this.timer / 10); }
+          else if (this.t % 170 < 7) P.eyes = "blink";
+          if (talking) P.mouth = "o";
+          if (this.act === "walk") { P.feet = "walk"; P.ph = this.t * WALK_PH; P.hat += Math.sin(this.t * WALK_PH) * 0.1; }
+      }
+      return P;
+    }
     draw(ctx) {
-      if (this.state === "inside" || !HAMSTER.naturalWidth) return;
+      if (this.state === "inside") return;
       const inIcon = this.state === "rise" || this.state === "crouch";
       const yOff = inIcon ? iconElem.off : 0;
       let dy = 0, rot = this.rot, sx = 1, sy = 1;
       if (this.state === "rest") {
-        if (this.act === "walk") { dy = -Math.abs(Math.sin(this.t * 0.22)) * 8; rot = Math.sin(this.t * 0.22) * 4; }
-        else if (this.act === "wave") rot = Math.sin(this.t * 0.3) * 6;
+        if (this.act === "walk") { dy = -Math.abs(Math.sin(this.t * WALK_PH)) * 4; rot = Math.sin(this.t * WALK_PH) * 3; }
+        else if (this.act === "wave") rot = Math.sin(this.t * 0.3) * 4;
         else { sx = 1 + Math.sin(this.t * 0.07) * 0.015; sy = 1 - Math.sin(this.t * 0.07) * 0.02; }
       }
       if (this.onFloor()) {
         ctx.fillStyle = "rgba(120,70,170,0.18)";
-        ctx.beginPath(); ctx.ellipse(this.x, this.y - 3, this.w * 0.4, this.h * 0.05, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(this.x, this.y - 3, this.w * 0.42, this.h * 0.05, 0, 0, Math.PI * 2); ctx.fill();
       }
       ctx.save();
-      if (inIcon) { // half out of the frame: show what's inside the icon plus anything above its top edge
-        const b = ICON_BOX.border;
-        roundRect(ctx, ICON_BOX.x + b, ICON_BOX.y + b + iconElem.off, ICON_BOX.w - 2 * b, ICON_BOX.h - 2 * b, ICON_BOX.r - b);
-        ctx.rect(0, 0, W, ICON_BOX.y + b + iconElem.off + ICON_BOX.r);
-        ctx.clip();
+      if (inIcon || this.state === "fly") { // climbing out from behind the icon: the icon stays in front
+        const behind = new Path2D();
+        behind.rect(0, 0, W, H);
+        behind.roundRect(ICON_BOX.x, ICON_BOX.y + iconElem.off, ICON_BOX.w, ICON_BOX.h, ICON_BOX.r);
+        ctx.clip(behind, "evenodd");
       }
       const q = this.sq;
       ctx.translate(this.x, this.y + yOff + dy);
       ctx.scale(sx * (1 + q * 0.5), sy * (1 - q));
-      ctx.translate(0, -this.h * 0.45); ctx.rotate((rot * Math.PI) / 180); ctx.translate(0, this.h * 0.45);
-      ctx.scale(this.dir > 0 ? -1 : 1, 1);
-      ctx.drawImage(HAMSTER, -this.w / 2, -this.h, this.w, this.h);
-      if (!giftCanvas) giftCanvas = makeGift();
-      const ks = this.w / HAM_ART.w, gq = clamp(this.gq, -0.2, 0.62);
-      ctx.save();
-      ctx.translate(-this.w / 2 + GIFT.ax * ks, -this.h + GIFT.ay * ks); // squash from the bottom of the box
-      ctx.rotate(clamp(this.gv, -0.3, 0.3) * 0.35);
-      ctx.scale(1 + gq * 0.45, 1 - gq);
-      ctx.drawImage(giftCanvas, (GIFT.x - GIFT.ax) * ks, (GIFT.y - GIFT.ay) * ks, GIFT.w * ks, GIFT.h * ks);
-      ctx.restore();
-      ctx.drawImage(HAM_PAW, -this.w / 2, -this.h, this.w, this.h);
+      ctx.translate(0, -this.h * 0.4); ctx.rotate((rot * Math.PI) / 180); ctx.translate(0, this.h * 0.4);
+      ctx.scale(this.dir > 0 ? -this.u : this.u, this.u);
+      MooshiGiant.draw(ctx, this.pose());
       ctx.restore();
     }
     drawBubble(ctx) { if (this.bubble) drawBubbleAt(ctx, this.x, this.y - this.h * 1.0, this.bubble); }
@@ -1540,7 +1499,7 @@
 
     const glowA = easeOutCubic(prog(f, 0.1, 0.8));
     if (glowA > 0) {
-      const gr = g.createRadialGradient(960, 480, 0, 960, 480, 600);
+      const gr = g.createRadialGradient(CX, GLOW.y, 0, CX, GLOW.y, GLOW.r);
       gr.addColorStop(0, `rgba(255,255,255,${0.55 * glowA})`);
       gr.addColorStop(1, "rgba(255,255,255,0)");
       g.fillStyle = gr; g.fillRect(0, 0, W, H);
@@ -1604,7 +1563,7 @@
     // shockwave rings on the floor
     for (const r of rings) {
       const life = r.big ? 44 : 26, k = r.t / life;
-      const rad = (r.big ? 60 : 40) + easeOutCubic(k) * (r.big ? 1100 : 380);
+      const rad = (r.big ? 60 : 40) + easeOutCubic(k) * (r.big ? Math.min(1100, W * 0.62) : Math.min(380, W * 0.24));
       g.save();
       g.globalAlpha = (1 - k) * 0.85;
       g.lineWidth = (r.big ? 14 : 8) * (1 - k) + 2;
@@ -1623,7 +1582,7 @@
         g.fillStyle = `rgba(255,255,255,${0.85 * a})`;
         g.beginPath(); g.arc(pt.x, pt.y - 4, pt.r * (1 + pt.life / pt.max), 0, Math.PI * 2); g.fill();
       } else {
-        g.globalAlpha = a; g.font = "44px sans-serif"; g.textAlign = "center";
+        g.globalAlpha = a; g.font = `${Math.round(44 * UI)}px sans-serif`; g.textAlign = "center";
         g.fillText(pt.ch, pt.x, pt.y); g.globalAlpha = 1;
       }
     }
@@ -1640,7 +1599,8 @@
   const hud = document.getElementById("hud");
 
   function fit() {
-    const s = Math.min(innerWidth / W, innerHeight / H);
+    // phone: fill the frame it is embedded in (an iframe of the same aspect), no letterbox
+    const s = PHONE ? Math.max(innerWidth / W, innerHeight / H) : Math.min(innerWidth / W, innerHeight / H);
     canvas.style.width = W * s + "px";
     canvas.style.height = H * s + "px";
     canvas.style.left = (innerWidth - W * s) / 2 + "px";
