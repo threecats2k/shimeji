@@ -18,15 +18,15 @@
   #bg { position: absolute; inset: 0; width: 1920px; height: 1080px; }
 
   /* copy (the homepage hero, sized up for 1080p) */
-  .copy { position: absolute; left: 150px; top: 60px; bottom: 90px; width: 900px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; z-index: 2; }
+  .copy { position: absolute; left: 250px; top: 60px; bottom: 60px; width: 940px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; z-index: 2; }
   .copy .pill { padding: 11px 20px; font-size: 20px; gap: 10px; box-shadow: 0 10px 30px -18px rgba(76, 22, 128, 0.35); }
   .copy .pill .dot { width: 11px; height: 11px; animation: none; }
-  .copy h1 { margin-top: 26px; font-size: 108px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.04; }
+  .copy h1 { margin-top: 30px; font-size: 106px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.04; }
   .copy h1 > span { display: block; }
+  html[lang="vi"] .copy h1 { font-size: 96px; }
   .rotator { display: block; position: relative; height: 1.12em; }
   .rot-word { display: inline-block; animation: none; padding-right: 0.06em; }
-  .copy .lead { margin-top: 30px; max-width: 800px; font-size: 25px; line-height: 1.55; color: var(--text-2); }
-  .copy .cta { margin-top: 42px; display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
+  .copy .cta { margin-top: 56px; display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
   .copy .store-row { gap: 18px; }
   .copy .btn-lg { min-height: 84px; padding: 0 38px; gap: 16px; }
   .copy .btn-lg svg { width: 34px; height: 34px; }
@@ -68,7 +68,7 @@
   .visual .float-card .emoji { width: 60px; height: 60px; border-radius: 17px; font-size: 32px; }
   .visual .float-card b { font-size: 22px; }
   .visual .float-card small { font-size: 18px; }
-  .card-gift { left: 930px; top: 340px; }
+  .card-gift { left: 905px; top: 712px; }
   .card-code { left: 1480px; top: 730px; }
 
   /* page pets: the homepage shimeji layer (styles.css .pet), driven by the clock instead of transitions */
@@ -103,6 +103,34 @@
   .ic-mooshi { background: url(../trailer/icon.png) center / cover no-repeat; }
   #outroCv { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 10; pointer-events: none; }
 
+  /* side titles: pop in when the giant lands, one on each side of the zoomed phone (sticker letters like the Mooshi logo) */
+  .side { position: absolute; top: 0; height: 1080px; width: 700px; display: flex; flex-direction: column; justify-content: center; align-items: center;
+          text-align: center; z-index: 8; pointer-events: none; font-family: "Fredoka", sans-serif; font-weight: 700; line-height: 1.04; will-change: transform, opacity;
+          --ow: 15px; --sy: 10px; --sb: 12px; --sc: rgba(84, 34, 150, 0.32); }
+  .side.vi { font-family: "Kodchasan", sans-serif; }
+  #sideL { left: 12px; } #sideR { right: 12px; }
+  .side .tl { position: relative; display: block; white-space: nowrap; letter-spacing: 0.04em; }
+  .side .tl .lo { position: absolute; left: 0; top: 0; right: 0; filter: drop-shadow(0 var(--sy) var(--sb) var(--sc)); }
+  .side .tl .lo .ch { color: #fff; -webkit-text-stroke: var(--ow) #fff; }
+  .side .tl .lo .emo { visibility: hidden; }
+  .side .tl .lf { position: relative; display: block; }
+  .side .ch { position: relative; display: inline-block; will-change: transform; transform-origin: 50% 85%; }
+  .side .ch i { font-style: normal; }
+  .side .ch .f { position: relative; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .side .ch .g { position: absolute; left: 0; top: 0; color: transparent; pointer-events: none;
+                 background: linear-gradient(180deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0) 46%); -webkit-background-clip: text; background-clip: text; }
+  .side .sp { display: inline-block; width: 0.24em; }
+  .side .emo { display: inline-block; margin-left: 0.12em; filter: drop-shadow(0 6px 8px rgba(84, 34, 150, 0.3)); transform-origin: 50% 80%; }
+  .side .l-meet { font-size: 74px; --grad: linear-gradient(180deg, #7b4be0 0%, #4b23a6 100%); }
+  .side .l-meet .ch.hl { --grad: linear-gradient(180deg, #a582ff 0%, #7a5cf5 48%, #4a5ff0 100%); }
+  .side .l-big { font-size: 100px; margin-top: 4px; --grad: linear-gradient(180deg, #ff8fd0 0%, #e24ba8 55%, #b52f95 100%); }
+  .side .l-small { font-size: 60px; margin-top: 8px; --grad: linear-gradient(180deg, #7b4be0 0%, #4b23a6 100%); }
+  .side .l-walk { font-size: 118px; --grad: linear-gradient(180deg, #7ff0d8 0%, #22c2a6 50%, #0f9389 100%); }
+  .side .l-jump { font-size: 118px; --grad: linear-gradient(180deg, #ffa3d6 0%, #f25caf 50%, #c93391 100%); }
+  .side .l-crawl { font-size: 118px; --grad: linear-gradient(180deg, #ffd16b 0%, #ff9f3d 50%, #f0702a 100%); }
+  .side .dash { display: block; height: 14px; margin: 10px 0 6px; }
+  .side .dash b { display: inline-block; width: 56px; height: 12px; border-radius: 6px; background: #fff; box-shadow: 0 5px 10px rgba(84, 34, 150, 0.22); }
+
   #hud { position: fixed; left: 12px; bottom: 12px; font: 12px/1.5 ui-monospace, Menlo, monospace; color: #fff;
          background: rgba(0, 0, 0, 0.6); padding: 8px 12px; border-radius: 10px; user-select: none; z-index: 9; }
   #hud b { color: #ffd76a; font-weight: 600; }
@@ -121,7 +149,6 @@
       <span class="rotator rv" data-at="0.72"><span class="rot-word grad">walk</span></span>
       <span class="rv" data-at="0.84" data-i18n="hero.t2">on your screen.</span>
     </h1>
-    <p class="lead rv" data-at="1.05" data-i18n="hero.lead">Mooshi brings shimeji to your phone: little characters that stroll along the edges, climb the walls, hang off the ceiling and nap on top of your apps. Grab one. Toss it. It will forgive you.</p>
     <div class="cta">
       <div class="store-row">
         <span class="btn btn-primary btn-lg rv" data-at="1.25" id="btn-play">
@@ -174,6 +201,8 @@
   <div id="pet-layer"></div>
   <canvas id="handCv" width="1920" height="1080"></canvas>
   </div>
+  <div class="side" id="sideL"></div>
+  <div class="side" id="sideR"></div>
   <canvas id="outroCv" width="1920" height="1080"></canvas>
 </div>
 <div id="hud"></div>
@@ -1799,6 +1828,96 @@
     return { k, Z, tx: k * (W / 2 - Z * PHONE_C[0]), ty: k * (H / 2 - Z * PHONE_C[1]) };
   }
 
+  // ---- side titles: when the giant lands, a line on each side of the phone ----
+  const SIDE_TXT = LANG === "vi"
+    ? { L: [["l-meet", "Gặp *Mooshi*:"], ["l-big", "Thú cưng"], ["l-small", "trên điện thoại! 🐾"]], R: ["Đi", "Nhảy", "Bò"] }
+    : { L: [["l-meet", "Meet *Mooshi*:"], ["l-big", "Screen pets"], ["l-small", "on your phone! 🐾"]], R: ["Walk", "Jump", "Crawl"] };
+  const sideL = $("#sideL"), sideR = $("#sideR");
+  const SIDE_IN_L = 0.05, SIDE_IN_R = 0.32, SIDE_OUT = 0.55; // after the impact; out before the tap
+  // 🐾 drawn to match the letters (the system emoji is black): two pink paws with a white sticker edge
+  const PAW = (x, y, s, r) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><ellipse cx="0" cy="12" rx="20" ry="16"/>` +
+    `<circle cx="-22" cy="-12" r="8.5"/><circle cx="-8" cy="-24" r="9"/><circle cx="8" cy="-24" r="9"/><circle cx="22" cy="-12" r="8.5"/></g>`;
+  const PAWS_SVG = `<svg viewBox="0 0 120 100" width="1.15em" height="0.96em" style="overflow:visible;vertical-align:-0.06em">` +
+    `<defs><linearGradient id="pawG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9ad6"/><stop offset="1" stop-color="#d9479f"/></linearGradient></defs>` +
+    `<g fill="#fff" stroke="#fff" stroke-width="13" stroke-linejoin="round">${PAW(36, 62, 0.95, -18)}${PAW(88, 34, 0.8, 16)}</g>` +
+    `<g fill="url(#pawG)">${PAW(36, 62, 0.95, -18)}${PAW(88, 34, 0.8, 16)}</g></svg>`;
+  /** One line of sticker letters: white outline + gradient fill + gloss, each letter its own span to animate. */
+  function sideLine(cls, text) {
+    const line = document.createElement("span");
+    line.className = "tl " + cls;
+    let brand = false, lo = "", lf = "";
+    for (const c of Array.from(text)) {
+      if (c === "*") { brand = !brand; continue; }
+      if (c === " ") { lo += '<span class="sp"></span>'; lf += '<span class="sp"></span>'; continue; }
+      if (c === "🐾") { lo += `<span class="emo">${PAWS_SVG}</span>`; lf += `<span class="emo">${PAWS_SVG}</span>`; continue; }
+      const hl = brand ? " hl" : "";
+      lo += `<span class="ch${hl}">${c}</span>`;
+      lf += `<span class="ch${hl}"><i class="f">${c}</i><i class="g">${c}</i></span>`;
+    }
+    line.innerHTML = `<span class="lo">${lo}</span><span class="lf">${lf}</span>`;
+    return line;
+  }
+  function buildSides() {
+    if (LANG === "vi") { sideL.classList.add("vi"); sideR.classList.add("vi"); }
+    for (const [cls, txt] of SIDE_TXT.L) sideL.appendChild(sideLine(cls, txt));
+    SIDE_TXT.R.forEach((w, i) => {
+      if (i) sideR.insertAdjacentHTML("beforeend", '<span class="dash"><b></b></span>');
+      sideR.appendChild(sideLine(["l-walk", "l-jump", "l-crawl"][i], w));
+    });
+  }
+  buildSides();
+  // each letter is a pair: [fill, outline]; both get the same transform
+  const sideLetters = (host) => $$(".tl", host).map((l) => { const o = $$(".lo .ch, .lo .emo", l); return $$(".lf .ch, .lf .emo", l).map((el, i) => [el, o[i]]); });
+  const setPair = (pr, op, tf) => { for (const el of pr) { el.style.opacity = op; el.style.transform = tf; } };
+  const SL = sideLetters(sideL), SR = sideLetters(sideR), SR_DASH = $$(".dash", sideR);
+  /** Letter pop: drops in from above, squashes and settles (k = 0..1 from its own start). */
+  function popIn(k) {
+    const e = easeOutBack(c01(k), 2.4), sq = k > 0.55 && k < 1.3 ? Math.sin(((k - 0.55) / 0.75) * Math.PI) * 0.12 : 0;
+    return { y: -70 * (1 - e), s: 0.35 + 0.65 * e, sx: 1 + sq, sy: 1 - sq, r: (1 - e) * -14, a: c01(k * 3) };
+  }
+  function renderSides(t) {
+    const a = t - IMPACT_T, end = T_TAP - SIDE_OUT;
+    if (a < 0 || t > end + 0.4) { sideL.style.visibility = sideR.style.visibility = "hidden"; return; }
+    sideL.style.visibility = sideR.style.visibility = "";
+    const out = easeInOutCubic(c01((t - end) / 0.4)); // slide away before the tap
+    const [shx, shy] = shakeAt(t);
+    const punch = Math.exp(-a * 7) * Math.sin(a * 26) * 10; // the landing's thud nudges both blocks outward
+    sideL.style.opacity = sideR.style.opacity = 1 - out;
+    sideL.style.transform = `translate(${shx * 0.5 - punch - out * 90}px, ${shy * 0.5 + Math.sin(t * 1.3) * 7}px)`;
+    sideR.style.transform = `translate(${shx * 0.5 + punch + out * 90}px, ${shy * 0.5 + Math.sin(t * 1.3 + 1.7) * 7}px)`;
+    // left: letters pop in line by line; "Mooshi" keeps a jelly wave, the paw waves
+    let n = 0;
+    SL.forEach((line, li) => line.forEach((pr, i) => {
+      const el = pr[0];
+      const k = (a - SIDE_IN_L - li * 0.16 - i * 0.028) / 0.5, p = popIn(k), live = c01(k - 1);
+      let y = p.y, r = p.r, sx = p.sx, sy = p.sy;
+      if (el.classList.contains("hl")) { const w = Math.sin(t * 5 - i * 0.6); y += w * 6 * live; sx += w * 0.04 * live; sy -= w * 0.04 * live; }
+      else if (el.classList.contains("emo")) r += Math.sin(t * 7) * 16 * live;
+      else y += Math.sin(t * 2.2 - n * 0.35) * 2.5 * live;
+      setPair(pr, p.a, `translateY(${y}px) rotate(${r}deg) scale(${p.s * sx}, ${p.s * sy})`);
+      n++;
+    }));
+    // right: each verb does what it says, after popping in
+    SR.forEach((line, li) => line.forEach((pr, i) => {
+      const k = (a - SIDE_IN_R - li * 0.22 - i * 0.035) / 0.5, p = popIn(k), live = c01(k - 1);
+      let x = 0, y = p.y, r = p.r, sx = p.sx, sy = p.sy;
+      if (li === 0) { // walk: letters step one after another, the word sways
+        const ph = t * 7 + (i * Math.PI) / 2;
+        y += -Math.abs(Math.sin(ph)) * 12 * live; r += Math.sin(ph) * 7 * live; x += Math.sin(t * 3.5) * 6 * live;
+      } else if (li === 1) { // jump: a hop every 1.2s, letter by letter, stretch in the air, squash on landing
+        const u = (((t - i * 0.07) % 1.2) + 1.2) % 1.2;
+        if (u < 0.42) { const q = u / 0.42, st = 0.08 * live * Math.sin(q * Math.PI); y += -4 * q * (1 - q) * 46 * live; sy *= 1 + st; sx /= 1 + st; }
+        else if (u < 0.6) { const q = (u - 0.42) / 0.18, sq = Math.sin(q * Math.PI) * 0.16 * live; sx *= 1 + sq; sy *= 1 - sq; }
+      } else { // crawl: low and slow, a caterpillar wave through the letters
+        const w = Math.sin(t * 3.2 - i * 0.8);
+        x += w * 7 * live; sx *= 1 + w * 0.07 * live; sy *= 1 - w * 0.06 * live; y += (1 - Math.abs(w)) * 3 * live;
+        r += Math.cos(t * 3.2 - i * 0.8) * 2.5 * live;
+      }
+      setPair(pr, p.a, `translate(${x}px, ${y}px) rotate(${r}deg) scale(${p.s * sx}, ${p.s * sy})`);
+    }));
+    SR_DASH.forEach((d, i) => { const k = c01((a - SIDE_IN_R - 0.12 - i * 0.22) / 0.35); d.style.opacity = k; d.style.transform = `scaleX(${easeOutBack(k, 2)})`; });
+  }
+
   // ---- render ----
   let frame = 0;
   function render(f) {
@@ -1820,6 +1939,7 @@
     renderHome(f, t);
     renderPhone(t, f);
     drawHands(t, f);
+    renderSides(t);
     renderOutro(t, f, cam);
     syncCssAnimations(t);
     if (T1) T1.seek(sceneFrame(t)); // keeps playing: its sky and clouds are the home screen's wallpaper

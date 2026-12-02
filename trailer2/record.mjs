@@ -85,7 +85,8 @@ async function main() {
 
   const ff = spawn("ffmpeg", [
     "-y", "-loglevel", "error", "-f", "image2pipe", "-vcodec", "mjpeg", "-framerate", String(fps), "-i", "-",
-    "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out,
+    "-vf", "scale=in_range=full:out_range=tv,format=yuv420p", "-color_range", "tv", // JPEG frames are full range; players expect TV range
+    "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-movflags", "+faststart", out,
   ], { stdio: ["pipe", "inherit", "inherit"] });
   const ffDone = new Promise((res, rej) => ff.on("close", (c) => (c === 0 ? res() : rej(new Error("ffmpeg exited " + c)))));
 
@@ -103,6 +104,7 @@ async function main() {
   await ffDone;
   console.log(`\ndone: ${out}`);
   ws.close();
+  process.exit(0); // Chrome is a child process: without this node waits on it forever
 }
 
 main().catch((e) => { console.error("\n" + e.message); process.exit(1); });
