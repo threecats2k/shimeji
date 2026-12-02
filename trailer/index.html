@@ -97,6 +97,7 @@
   // ?layout=phone: a portrait 720×1530 take for the inside of an iPhone screen (trailer 2). Same scene,
   // stacked vertically, with room left for an HTML status bar on top and a dock under the clouds.
   const PHONE = qs.get("layout") === "phone";
+  const NIGHT = qs.get("sky") === "night"; // ?sky=night: winter night wallpaper with moon and snow (same shapes, so pets act the same)
   const W = PHONE ? 720 : 1920, H = PHONE ? 1530 : 1080, FPS = 60;
   const CX = W / 2;
   const TOP = PHONE ? 100 : 0;          // status bar strip: heads stay below it
@@ -139,7 +140,7 @@
   if (!Number.isFinite(seed)) seed = (Math.random() * 1e6) | 0;
   const LOOP = qs.get("loop") === "1";
   if (qs.get("hud") === "0") document.body.classList.add("nohud");
-  if (PHONE) document.body.style.background = "#efe2fb";
+  if (PHONE) document.body.style.background = NIGHT ? "#2a1f5a" : "#efe2fb";
 
   const canvas = document.getElementById("c");
   canvas.width = W; canvas.height = H;
@@ -196,12 +197,67 @@
     ctx.fillStyle = gr;
     ctx.beginPath(); ctx.arc(x, cy, r, 0, Math.PI * 2); ctx.fill();
   }
+  /** ?sky=night: a winter night wallpaper (trailer 2's phone, so it stands apart from the pastel page around it). */
+  function buildNightSky(b) {
+    const v = b.createLinearGradient(0, 0, 0, CLOUD_H);
+    v.addColorStop(0, "#140f3a"); v.addColorStop(0.45, "#2d2170"); v.addColorStop(0.78, "#5a3a9a"); v.addColorStop(1, "#b0679f");
+    b.fillStyle = v; b.fillRect(0, 0, W, H);
+    for (const [x, y, r, col] of [ // aurora haze and a warm glow over the horizon
+      [W * 0.15, H * 0.25, W * 0.8, "rgba(80,200,220,0.22)"],
+      [W * 0.85, H * 0.4, W * 0.75, "rgba(170,110,240,0.30)"],
+      [W * 0.5, CLOUD_H, W * 0.9, "rgba(255,170,200,0.35)"],
+    ]) {
+      const gr = b.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, col); gr.addColorStop(1, col.replace(/[\d.]+\)$/, "0)"));
+      b.fillStyle = gr; b.fillRect(0, 0, W, H);
+    }
+    const r = mulberry32(99);
+    const nDots = Math.round((420 * W * H) / (1920 * 1080));
+    for (let i = 0; i < nDots; i++) { // a sky full of little stars
+      b.fillStyle = `rgba(255,255,255,${0.3 + r() * 0.6})`;
+      b.beginPath(); b.arc(r() * W, r() * CLOUD_H * 0.85, (0.6 + r() * 1.6) * UI, 0, 7); b.fill();
+    }
+    // the moon: a soft halo and a crescent
+    const mx = W * 0.8, my = TOP + 130 * UI, mr = 46 * UI;
+    const halo = b.createRadialGradient(mx, my, mr * 0.8, mx, my, mr * 4);
+    halo.addColorStop(0, "rgba(255,240,200,0.35)"); halo.addColorStop(1, "rgba(255,240,200,0)");
+    b.fillStyle = halo; b.fillRect(mx - mr * 4, my - mr * 4, mr * 8, mr * 8);
+    const moon = mk(Math.ceil(mr * 2 + 4), Math.ceil(mr * 2 + 4)), mk2 = moon.getContext("2d");
+    const mg = mk2.createLinearGradient(0, 0, mr * 2, mr * 2);
+    mg.addColorStop(0, "#fffbe8"); mg.addColorStop(1, "#ffe39a");
+    mk2.fillStyle = mg; mk2.beginPath(); mk2.arc(mr + 2, mr + 2, mr, 0, 7); mk2.fill();
+    mk2.globalCompositeOperation = "destination-out";
+    mk2.beginPath(); mk2.arc(mr + 2 - mr * 0.55, mr + 2 - mr * 0.3, mr * 0.92, 0, 7); mk2.fill();
+    b.save(); b.shadowColor = "rgba(255,230,160,0.9)"; b.shadowBlur = 24 * UI; b.drawImage(moon, mx - mr - 2, my - mr - 2); b.restore();
+    const back = mk(W, H), k = back.getContext("2d");
+    const rc = mulberry32(7);
+    for (let x = -80; x < W + 120; x += 105 + rc() * 40) {
+      const rr = 110 + rc() * 70, cy = CLOUD_H - 30 + rc() * 40;
+      cloudPuff(k, x, cy, rr, "rgba(176,150,226,0.95)", "rgba(120,96,190,0.9)");
+    }
+    b.save(); b.filter = "blur(3px)"; b.globalAlpha = 0.85; b.drawImage(back, 0, -40); b.restore();
+  }
+  // falling snow for the night sky: a pure function of the frame
+  const SNOW = [];
+  function drawSnow(f) {
+    if (!SNOW.length) {
+      const r = mulberry32(31);
+      for (let i = 0; i < 46; i++) SNOW.push({ x: r() * W, y: r() * CLOUD_H, s: (1.6 + r() * 3) * UI, v: 0.5 + r() * 0.9, ph: r() * 6.28, a: 0.5 + r() * 0.45 });
+    }
+    g.fillStyle = "#fff";
+    for (const p of SNOW) {
+      const y = (p.y + f * p.v) % (CLOUD_H + 40) - 20, x = p.x + Math.sin(f * 0.02 + p.ph) * 18;
+      g.globalAlpha = p.a; g.beginPath(); g.arc(x, y, p.s, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+  }
   function buildBackground() {
     bgCanvas = mk(W, H);
     const b = bgCanvas.getContext("2d");
     b.fillStyle = "#e9dcfb";
     b.fillRect(0, 0, W, H);
-    const blobs = PHONE ? [
+    if (NIGHT) buildNightSky(b);
+    const blobs = NIGHT ? [] : PHONE ? [
       [40, 170, 680, "rgba(130,238,240,0.95)"],
       [430, 40, 480, "rgba(170,215,255,0.65)"],
       [720, 300, 640, "rgba(244,186,236,0.80)"],
@@ -225,28 +281,31 @@
       b.fillStyle = gr;
       b.fillRect(0, 0, W, H);
     }
-    const r = mulberry32(99);
-    const nDots = Math.round((140 * W * H) / (1920 * 1080));
-    for (let i = 0; i < nDots; i++) {
-      b.fillStyle = `rgba(255,255,255,${0.25 + r() * 0.5})`;
-      b.beginPath(); b.arc(r() * W, r() * CLOUD_H * 0.8, (0.8 + r() * 1.8) * UI, 0, 7); b.fill();
+    if (!NIGHT) {
+      const r = mulberry32(99);
+      const nDots = Math.round((140 * W * H) / (1920 * 1080));
+      for (let i = 0; i < nDots; i++) {
+        b.fillStyle = `rgba(255,255,255,${0.25 + r() * 0.5})`;
+        b.beginPath(); b.arc(r() * W, r() * CLOUD_H * 0.8, (0.8 + r() * 1.8) * UI, 0, 7); b.fill();
+      }
+      const back = mk(W, H), k = back.getContext("2d");
+      const rc = mulberry32(7);
+      for (let x = -80; x < W + 120; x += 105 + rc() * 40) {
+        const rr = 110 + rc() * 70, cy = CLOUD_H - 30 + rc() * 40;
+        cloudPuff(k, x, cy, rr, "rgba(255,236,248,0.95)", "rgba(246,210,238,0.9)");
+      }
+      b.save(); b.filter = "blur(3px)"; b.globalAlpha = 0.85; b.drawImage(back, 0, -40); b.restore();
     }
-    const back = mk(W, H), k = back.getContext("2d");
-    const rc = mulberry32(7);
-    for (let x = -80; x < W + 120; x += 105 + rc() * 40) {
-      const rr = 110 + rc() * 70, cy = CLOUD_H - 30 + rc() * 40;
-      cloudPuff(k, x, cy, rr, "rgba(255,236,248,0.95)", "rgba(246,210,238,0.9)");
-    }
-    b.save(); b.filter = "blur(3px)"; b.globalAlpha = 0.85; b.drawImage(back, 0, -40); b.restore();
 
     cloudCanvas = mk(W, H);
     const cc = cloudCanvas.getContext("2d");
     const rf = mulberry32(11);
+    const [cIn, cOut] = NIGHT ? ["#f1ecff", "rgba(186,168,236,1)"] : ["#ffffff", "rgba(252,228,246,1)"]; // moonlit at night
     for (let x = -60; x < W + 120; x += 95 + rf() * 50) {
       const rr = 125 + rf() * 60, cy = CLOUD_H + 52 + rf() * 26;
-      cloudPuff(cc, x, cy, rr, "#ffffff", "rgba(252,228,246,1)");
+      cloudPuff(cc, x, cy, rr, cIn, cOut);
     }
-    if (CLOUD_H < H) { cc.fillStyle = "rgba(252,228,246,1)"; cc.fillRect(0, CLOUD_H + 60, W, H - CLOUD_H - 60); } // under the dock
+    if (CLOUD_H < H) { cc.fillStyle = cOut; cc.fillRect(0, CLOUD_H + 60, W, H - CLOUD_H - 60); } // under the dock
 
     const rs = mulberry32(5);
     const nSparks = PHONE ? 26 : 46;
@@ -1496,6 +1555,7 @@
       g.drawImage(starSprite, s.x - r * 1.6, s.y - r * 1.6, r * 3.2, r * 3.2);
     }
     g.globalAlpha = 1;
+    if (NIGHT) drawSnow(f);
 
     // camera shake (everything but the sky)
     if (shakeAmp > 0 && LAYERS.pets) g.translate(Math.sin(f * 1.7) * shakeAmp, Math.cos(f * 2.3) * shakeAmp * 0.6);
