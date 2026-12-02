@@ -6,7 +6,7 @@
 <title>Mooshi — trailer 2 (hero + phone)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Kodchasan:wght@400;500;600;700&display=block" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Kodchasan:wght@400;500;600;700&family=Fredoka:wght@600;700&family=Poppins:wght@500&display=block" rel="stylesheet" />
 <link rel="stylesheet" href="../styles.css" />
 <style>
   /*
@@ -99,7 +99,9 @@
   .dots i.on { background: rgba(40, 20, 70, 0.7); }
   #homeCv { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
   #handCv { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 7; pointer-events: none; }
-  #homeCv { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+  /* outro: the Mooshi app icon is the app artwork (512×512); the end card draws the same art, so the launch zoom matches */
+  .ic-mooshi { background: url(../trailer/icon.png) center / cover no-repeat; }
+  #outroCv { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 10; pointer-events: none; }
 
   #hud { position: fixed; left: 12px; bottom: 12px; font: 12px/1.5 ui-monospace, Menlo, monospace; color: #fff;
          background: rgba(0, 0, 0, 0.6); padding: 8px 12px; border-radius: 10px; user-select: none; z-index: 9; }
@@ -172,6 +174,7 @@
   <div id="pet-layer"></div>
   <canvas id="handCv" width="1920" height="1080"></canvas>
   </div>
+  <canvas id="outroCv" width="1920" height="1080"></canvas>
 </div>
 <div id="hud"></div>
 
@@ -185,13 +188,14 @@
  * Story: hero copy + pets dropping in (homepage) → 4s the camera pushes in on the phone and the copy
  * fades → the giant pops out of the icon in the phone → the logo scene fades into a home screen,
  * the same pets and the giant drop onto it → swipe to page 2 and back (pets stay put) → a finger
- * picks up the giant, it kicks and is dropped → then another pet.
+ * picks up the giant, it kicks and is dropped → then another pet → the finger taps the Mooshi app and it
+ * opens (iOS launch zoom) into the end card (assets/outro.webp), which comes alive for ~4s.
  *
  * One clock drives everything: render(t) sets every element from the time alone, and the scene in
  * the phone is seeked to the matching frame. So playback, scrubbing and frame-by-frame recording
  * (record.mjs) all show exactly the same picture.
  *
- * URL params: ?seed=1 (scene in the phone)  ?dur=22 (seconds)  ?lang=vi  ?t=4.5 (start there, paused)
+ * URL params: ?seed=1 (scene in the phone)  ?dur=27.5 (seconds)  ?carddebug=1|2 (end card layers)  ?lang=vi  ?t=4.5 (start there, paused)
  *             ?hud=0  ?autoplay=0  ?loop=1
  * Keys: Space play/pause · R restart · ←/→ step a frame · H HUD
  */
@@ -199,7 +203,7 @@
   "use strict";
   const qs = new URLSearchParams(location.search);
   const W = 1920, H = 1080, FPS = 60;
-  const DUR = Math.max(6, Math.min(120, parseFloat(qs.get("dur")) || 22));
+  const DUR = Math.max(6, Math.min(120, parseFloat(qs.get("dur")) || 27.5));
   const FRAMES = Math.round(DUR * FPS);
   const SEED = parseInt(qs.get("seed"), 10) || 1;
   const LANG = qs.get("lang") === "vi" ? "vi" : "en";
@@ -216,12 +220,16 @@
   const TEXT_FADE = [4.0, 4.8];           // the copy, cards and page pets fade away
   const HOME_FADE = 0.8;                  // logo scene → home screen crossfade
   const WARP = [3.0, 5.0], WARP_RATE = 2.2; // the scene in the phone runs fast from 3s: the giant is out by 5s
-  let T_HOME = 8.0, T_SWIPE = 10.2, T_GRAB1 = 12.5, T_GRAB2 = 15.8;
+  const TAP_LEAD = 0.45, OPEN_D = 0.8;    // outro: the hand glides to the Mooshi icon, taps, the app opens
+  let T_HOME = 8.0, T_SWIPE = 10.2, T_GRAB1 = 12.5, T_GRAB2 = 15.8, T_TAP = 21.2, T_OPEN = 21.3, T_CARD = 22.1;
   function setTimes() {
     T_HOME = 8.0;                          // the logo group in the phone gives way to app icons
     T_SWIPE = T_HOME + HOME_FADE + 1.4;    // swipe to page 2 and back
     T_GRAB1 = T_SWIPE + 3.1;               // a finger picks up the giant
     T_GRAB2 = T_GRAB1 + 3.7;               // then another pet
+    T_TAP = T_GRAB2 + (PRESS_F + LIFT_F + DANGLE_F) / FPS + 0.9; // that pet is down again: tap Mooshi
+    T_OPEN = T_TAP + 0.12;                 // the icon grows into the end card (iOS app launch)
+    T_CARD = T_OPEN + OPEN_D;              // the end card fills the frame
     F_HOME = Math.round(T_HOME * FPS); F_DROP = F_HOME + Math.round(0.35 * FPS);
     F_G1 = Math.round(T_GRAB1 * FPS); F_G2 = Math.round(T_GRAB2 * FPS);
   }
@@ -797,10 +805,12 @@
     shortcuts: { bg: "linear-gradient(135deg,#ff5ea3,#5c6cff)", label: LBL("Shortcuts", "Phím tắt"),
       svg: '<rect x="16" y="13" width="24" height="24" rx="6" fill="#fff" fill-opacity="0.55" transform="rotate(45 28 25)"/><rect x="20" y="23" width="24" height="24" rx="6" fill="#fff" transform="rotate(45 32 35)"/>' },
   };
-  const PAGE1 = ["camera", "photos", "calendar", "clock", "weather", "maps", "notes", "reminders", "appstore", "settings", "mail", "facetime", "calculator", "wallet", "health", "files"];
+  APPS.mooshi = { label: "Mooshi" }; // the end card's icon (.ic-mooshi): the finger taps it to open the outro
+  const PAGE1 = ["camera", "photos", "calendar", "clock", "weather", "maps", "notes", "reminders", "appstore", "settings", "mail", "facetime", "calculator", "mooshi", "health", "files"];
   const PAGE2 = ["podcasts", "books", "tv", "home", "stocks", "translate", "findmy", "shortcuts"];
   const DOCK = ["phone", "safari", "messages", "music"];
-  const iconHtml = (k) => `<div class="ic" style="background:${APPS[k].bg}"><svg viewBox="0 0 60 60">${APPS[k].svg}</svg></div>`;
+  const iconHtml = (k) => k === "mooshi" ? `<div class="ic ic-mooshi" id="mooshiIc"></div>` :
+    `<div class="ic" style="background:${APPS[k].bg}"><svg viewBox="0 0 60 60">${APPS[k].svg}</svg></div>`;
   $("#grid1").innerHTML = PAGE1.map((k) => `<div class="app">${iconHtml(k)}<span>${APPS[k].label}</span></div>`).join("");
   $("#grid2").innerHTML = PAGE2.map((k) => `<div class="app">${iconHtml(k)}<span>${APPS[k].label}</span></div>`).join("");
   $("#dock").innerHTML = DOCK.map(iconHtml).join("");
@@ -1108,6 +1118,10 @@
       el.style.transform = q >= 1 ? "" : `scale(${0.55 + 0.45 * easeOutBack(q, 2.2)})`;
     });
     $("#dots").style.opacity = k;
+    // outro: the Mooshi icon darkens under the finger, then leaves its slot to the opening app
+    const tap = tapAt(t);
+    mooshiIc.style.filter = tap.press > 0 ? `brightness(${1 - 0.32 * tap.press})` : "";
+    mooshiIc.style.visibility = t >= T_OPEN ? "hidden" : "";
     if (T1) T1.layers({ logo: 1 - easeInOutCubic(k), pets: f < F_HOME });
     const sw = swipeAt(t);
     pagesEl.style.transform = `translateX(${-sw.page * 50}%)`;
@@ -1138,6 +1152,621 @@
     if (sw.a > 0) hands.push(sw);
     if (w.finger) hands.push(w.finger);
     if (w.fingerOut && f - w.fingerOut.f0 < 24) { const q = (f - w.fingerOut.f0) / 24; hands.push({ x: w.fingerOut.x, y: w.fingerOut.y, a: 1 - q, off: easeInOutCubic(q) * 0.8, press: 1 - c01(q * 3), side: true }); }
+    if (tap.a > 0) hands.push(tap);
+  }
+
+  // ---- outro: tap Mooshi → the icon opens into the end card (assets/outro.webp) ----
+  const mooshiIc = $("#mooshiIc");
+  let ICON = null; // the Mooshi icon on the screen (CSS px from the screen's top-left), measured at boot
+  /** The tap, in home-screen units: the hand glides in from the lower right, presses, lifts off. */
+  function tapAt(t) {
+    const s = t - (T_TAP - TAP_LEAD), seg = (a, b) => c01((s - a) / (b - a)), L = TAP_LEAD;
+    if (!ICON || s < 0 || s > L + 0.6) return { a: 0, press: 0 };
+    const u = 720 / 399;
+    return {
+      x: (ICON.x + ICON.s * 0.5) * u, y: (ICON.y + ICON.s * 0.56) * u,
+      a: Math.min(seg(0, 0.15), 1 - seg(L + 0.3, L + 0.6)),
+      off: 1 - easeOutCubic(seg(0, L - 0.05)) + easeInCubic(seg(L + 0.12, L + 0.6)) * 0.7,
+      press: Math.min(easeOutCubic(seg(L - 0.08, L)), 1 - seg(L + 0.08, L + 0.16)),
+    };
+  }
+  const outroCv = $("#outroCv"), oc = outroCv.getContext("2d");
+  const OUTRO = img("assets/outro.webp"), OW = 1536, OH = 864, OSC = W / OW; // end card, source px → stage
+  const ART = [626, 154, 264]; // the app icon's artwork square in the card
+  const CARD_DEBUG = parseInt(qs.get("carddebug"), 10) || 0; // 1: the filled-in sky + boxes, 2: the cut-outs
+  /*
+   * The end card is taken apart at boot (buildCard): every element below is cut out of the picture and the
+   * sky under it is filled in smoothly, so the card can be put together piece by piece and its shimeji can
+   * live on it. Boxes are in source px and must sit on open sky all round.
+   */
+  const CARD_BOX = {
+    tagline: [292, 40, 904, 88], heartT: [1196, 42, 74, 76],
+    icon: [602, 136, 310, 293], title: [540, 429, 440, 119], ribbon: [460, 548, 595, 118], badge: [528, 672, 480, 132],
+    pawL: [462, 166, 84, 82], pawR: [950, 186, 82, 78],
+    heartB: [1074, 172, 80, 70], heartS: [1050, 272, 40, 40], heartD: [404, 515, 62, 62],
+    garland: [1322, 0, 214, 92], bee: [1296, 92, 160, 145], sleeper: [60, 598, 158, 135],
+  };
+  // The card's shimeji, in the order they drop in: box (with their shadow, which is left out), feet line.
+  const CARD_PETS = [
+    { id: "witch", box: [80, 92, 160, 145], foot: 214 },
+    { id: "santa", box: [1090, 258, 122, 120], foot: 369 },
+    { id: "aviator", box: [300, 232, 140, 170], foot: 356 },
+    { id: "wizard", box: [1300, 348, 160, 122], foot: 463 },
+    { id: "sailor", box: [82, 340, 135, 128], foot: 461 },
+    { id: "jersey", box: [1142, 545, 122, 122], foot: 659 },
+    { id: "dino", box: [268, 515, 138, 145], foot: 650 },
+    { id: "climber", box: [1328, 596, 136, 134], foot: 719 },
+  ];
+  const BADGE = [536, 680, 462, 116, 20]; // the badge itself (x, y, w, h, radius)
+  const BEE_PIVOT = [1404, 90];           // where the bee's ribbon meets the garland's bow
+  // when each piece shows up, in seconds after the card fills the frame (the icon is there from the start)
+  const REVEAL = { title: 0.12, ribbon: 0.38, tagline: 0.55, badge: 0.7, heartT: 0.85, garland: 0.9,
+    pawL: 1.0, heartB: 1.08, pawR: 1.16, heartS: 1.24, heartD: 1.32, sleeper: 1.4 };
+  const PETS_IN = 1.0, PET_GAP = 0.24; // then the shimeji drop in, one by one
+  const CUT_LO = 20, CUT_HI = 52;          // how far a pixel must stand out of the sky to be part of an element
+  let PLATE = null;
+  const CUT = {};
+  const TWINKLES = (() => {
+    const r = mulberry32(23), out = [];
+    while (out.length < 18) {
+      const x = r() * OW, y = 24 + r() * OH * 0.8, rr = 7 + r() * 10, ph = r() * 6.28, sp = 2.2 + r() * 2.4;
+      if (x > 450 && x < 1090 && y > 100) continue; // keep clear of the icon, title and badge
+      out.push({ x, y, r: rr, ph, sp });
+    }
+    return out;
+  })();
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const bump = (x) => (x > 0 && x < 1 ? Math.sin(Math.PI * x) : 0);
+
+  /** Gives the unknown pixels the smoothest colours that meet the known ones around them (coarse to fine). */
+  function harmonicFill(ch, known, w, h) {
+    if (w <= 24 || h <= 24) { relax(ch, known, w, h, 400); return; }
+    const w2 = (w + 1) >> 1, h2 = (h + 1) >> 1, n2 = w2 * h2;
+    const ch2 = [0, 1, 2].map(() => new Float32Array(n2)), k2 = new Uint8Array(n2), cnt = new Float32Array(n2);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (!known[i]) continue;
+      const j = (y >> 1) * w2 + (x >> 1);
+      for (let c = 0; c < 3; c++) ch2[c][j] += ch[c][i];
+      cnt[j]++;
+    }
+    for (let j = 0; j < n2; j++) if (cnt[j]) { k2[j] = 1; for (let c = 0; c < 3; c++) ch2[c][j] /= cnt[j]; }
+    harmonicFill(ch2, k2, w2, h2);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (known[i]) continue;
+      const j = (y >> 1) * w2 + (x >> 1);
+      for (let c = 0; c < 3; c++) ch[c][i] = ch2[c][j];
+    }
+    relax(ch, known, w, h, 24);
+  }
+  function relax(ch, known, w, h, iters) {
+    const idx = [];
+    for (let i = 0; i < w * h; i++) if (!known[i]) idx.push(i);
+    for (let it = 0; it < iters; it++) for (const i of idx) {
+      const x = i % w, y = (i / w) | 0;
+      const l = x > 0 ? i - 1 : i + 1, r = x < w - 1 ? i + 1 : i - 1, u = y > 0 ? i - w : i + w, d = y < h - 1 ? i + w : i - w;
+      for (let c = 0; c < 3; c++) { const a = ch[c]; a[i] = (a[l] + a[r] + a[u] + a[d]) * 0.25; }
+    }
+  }
+  function buildCard() {
+    const cv = mk(OW, OH), cx = cv.getContext("2d", { willReadFrequently: true });
+    cx.drawImage(OUTRO, 0, 0, OW, OH);
+    const S = cx.getImageData(0, 0, OW, OH).data, N = OW * OH;
+    const boxes = [...Object.entries(CARD_BOX).map(([id, b]) => ({ id, b })), ...CARD_PETS.map((p) => ({ id: p.id, b: p.box, foot: p.foot }))];
+    const known = new Uint8Array(N).fill(1);
+    for (const { b } of boxes) for (let y = b[1]; y < b[1] + b[3]; y++) known.fill(0, y * OW + b[0], y * OW + b[0] + b[2]);
+    const ch = [0, 1, 2].map((c) => { const a = new Float32Array(N); for (let i = 0; i < N; i++) a[i] = S[i * 4 + c]; return a; });
+    harmonicFill(ch, known, OW, OH);
+    const plate = cx.createImageData(OW, OH);
+    for (let i = 0; i < N; i++) { for (let c = 0; c < 3; c++) plate.data[i * 4 + c] = ch[c][i]; plate.data[i * 4 + 3] = 255; }
+    PLATE = mk(OW, OH);
+    PLATE.getContext("2d").putImageData(plate, 0, 0);
+    for (const { id, b, foot } of boxes) CUT[id] = cutOut(S, ch, b, foot);
+    // ...and each element's untouched pixels, so a piece that has settled is exactly the picture again
+    const own = new Int16Array(N).fill(-1);
+    boxes.forEach(({ b }, bi) => { for (let y = b[1]; y < b[1] + b[3]; y++) own.fill(bi, y * OW + b[0], y * OW + b[0] + b[2]); });
+    boxes.forEach(({ id, b, foot }, bi) => { if (!foot) CUT[id].patch = patchOf(S, own, bi, b); });
+    buildDrawn(); // the icon, title, ribbon, tagline and badge are drawn, not cut
+  }
+  /**
+   * The picture as it is over a box, fading out over FEATHER px of open sky around it (where the picture and the
+   * filled-in sky are the same) and stopping dead at a neighbouring box. Glows and soft shadows come with it.
+   */
+  const FEATHER = 10;
+  function patchOf(S, own, bi, [bx, by, bw, bh]) {
+    const x0 = Math.max(0, bx - FEATHER), y0 = Math.max(0, by - FEATHER), x1 = Math.min(OW, bx + bw + FEATHER), y1 = Math.min(OH, by + bh + FEATHER);
+    const pw = x1 - x0, ph = y1 - y0, cv = mk(pw, ph), k = cv.getContext("2d"), im = k.createImageData(pw, ph), D = im.data;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const i = y * OW + x, j = ((y - y0) * pw + (x - x0)) * 4;
+      const out = Math.max(bx - x, x - (bx + bw - 1), by - y, y - (by + bh - 1)); // > 0 outside the box
+      const al = own[i] === bi ? 1 : own[i] !== -1 ? 0 : Math.max(0, 1 - out / (FEATHER + 1));
+      D[j] = S[i * 4]; D[j + 1] = S[i * 4 + 1]; D[j + 2] = S[i * 4 + 2]; D[j + 3] = al * 255;
+    }
+    k.putImageData(im, 0, 0);
+    return { cv, x: x0, y: y0 };
+  }
+  /** One element: its alpha is how far it stands out of the filled-in sky; whatever its outline encloses is solid. */
+  function cutOut(S, ch, [bx, by, bw, bh], foot) {
+    const n = bw * bh, a = new Float32Array(n);
+    for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+      const i = (by + y) * OW + bx + x;
+      let d = 0;
+      for (let c = 0; c < 3; c++) d = Math.max(d, Math.abs(S[i * 4 + c] - ch[c][i]));
+      a[y * bw + x] = foot && by + y > foot ? 0 : c01((d - CUT_LO) / (CUT_HI - CUT_LO));
+    }
+    const out = new Uint8Array(n), q = []; // sky: faint pixels reachable from the box border
+    const seed = (j) => { if (!out[j] && a[j] < 0.5) { out[j] = 1; q.push(j); } };
+    for (let x = 0; x < bw; x++) { seed(x); seed((bh - 1) * bw + x); }
+    for (let y = 0; y < bh; y++) { seed(y * bw); seed(y * bw + bw - 1); }
+    while (q.length) {
+      const j = q.pop(), x = j % bw, y = (j / bw) | 0;
+      if (x > 0) seed(j - 1);
+      if (x < bw - 1) seed(j + 1);
+      if (y > 0) seed(j - bw);
+      if (y < bh - 1) seed(j + bw);
+    }
+    const cv = mk(bw, bh), k = cv.getContext("2d"), im = k.createImageData(bw, bh), D = im.data;
+    let sx = 0, sa = 0;
+    for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+      const j = y * bw + x, i = (by + y) * OW + bx + x;
+      const al = foot && by + y > foot ? 0 : out[j] ? a[j] : 1;
+      for (let c = 0; c < 3; c++) { const s = S[i * 4 + c], p = ch[c][i]; D[j * 4 + c] = al > 0.02 ? clamp(p + (s - p) / al, 0, 255) : s; }
+      D[j * 4 + 3] = al * 255;
+      sx += x * al; sa += al;
+    }
+    k.putImageData(im, 0, 0);
+    // feet point (pets): the middle of the body, on the feet line
+    return { cv, x: bx, y: by, w: bw, h: bh, fx: sa ? sx / sa : bw / 2, fy: foot ? foot - by : bh };
+  }
+
+  // ---- the logo group, tagline and badge, drawn in code (crisp at any size) instead of cut from the picture ----
+  // Same look as trailer 1's logo group (glossy Fredoka letters, pink ribbon), placed where the picture has them.
+  const CARD_FONT = 'Fredoka, "Arial Rounded MT Bold", Nunito, sans-serif';
+  const BADGE_FONT = 'Poppins, "Helvetica Neue", Arial, sans-serif';
+  const LOGO = img("../trailer/icon.png");     // the app icon artwork, 512×512
+  const RES = 2;                               // drawn pieces are rendered at 2× card px: sharp through zoom + push-in
+  const ICON_OUT = { x: 614, y: 142, s: 288, r: 64, border: 12 }; // white-framed icon; its art is ART
+  /** A canvas for the card-px rectangle (x, y, w, h), drawn in card px. */
+  function piece(x, y, w, h) {
+    const cv = mk(Math.ceil(w * RES), Math.ceil(h * RES)), k = cv.getContext("2d");
+    k.setTransform(RES, 0, 0, RES, -x * RES, -y * RES);
+    return { cv, k, x, y, w, h };
+  }
+  function drawnIcon() {
+    const { x, y, s, r, border: b } = ICON_OUT, p = piece(x - 50, y - 40, s + 100, s + 110), k = p.k;
+    k.save();
+    k.shadowColor = "rgba(150,110,220,0.40)"; k.shadowBlur = 34 * RES; k.shadowOffsetY = 14 * RES;
+    k.fillStyle = "#fff"; k.beginPath(); k.roundRect(x, y, s, s, r); k.fill();
+    k.restore();
+    k.save();
+    k.beginPath(); k.roundRect(x + b, y + b, s - 2 * b, s - 2 * b, r - b); k.clip();
+    k.imageSmoothingQuality = "high";
+    k.drawImage(LOGO, x + b, y + b, s - 2 * b, s - 2 * b);
+    const gl = k.createLinearGradient(0, y, 0, y + s * 0.5);
+    gl.addColorStop(0, "rgba(255,255,255,0.18)"); gl.addColorStop(1, "rgba(255,255,255,0)");
+    k.fillStyle = gl; k.fillRect(x, y, s, s * 0.5);
+    k.restore();
+    return p;
+  }
+  /** Part of `shape` left uncovered when it is shifted by (dx, dy) px, tinted `color` (trailer 1). */
+  function rim(shape, dx, dy, color) {
+    const t = mk(shape.width, shape.height), k = t.getContext("2d");
+    k.drawImage(shape, 0, 0);
+    k.globalCompositeOperation = "destination-out"; k.drawImage(shape, dx, dy);
+    k.globalCompositeOperation = "source-in"; k.fillStyle = color; k.fillRect(0, 0, t.width, t.height);
+    return t;
+  }
+  /** Every enclosed transparent area (letter counters) made opaque white (trailer 1). */
+  function fillHoles(c) {
+    const k = c.getContext("2d"), w = c.width, h = c.height, im = k.getImageData(0, 0, w, h), d = im.data;
+    const seen = new Uint8Array(w * h), st = [];
+    const push = (i) => { if (!seen[i] && d[i * 4 + 3] < 128) { seen[i] = 1; st.push(i); } };
+    for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+    for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+    while (st.length) {
+      const i = st.pop(), x = i % w;
+      if (x > 0) push(i - 1);
+      if (x < w - 1) push(i + 1);
+      if (i >= w) push(i - w);
+      if (i < w * (h - 1)) push(i + w);
+    }
+    for (let i = 0; i < w * h; i++) if (!seen[i]) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = d[i * 4 + 3] = 255;
+    k.putImageData(im, 0, 0);
+  }
+  /** "Mooshi": glossy jelly letters with a white outline and a lilac shadow (trailer 1's title, whole word). */
+  function drawnTitle(text = "Mooshi", cxS = 760, baseS = 530, widthS = 392) {
+    const m = mk(4, 4).getContext("2d");
+    m.font = `700 100px ${CARD_FONT}`;
+    const FSs = (100 * widthS) / [...text].reduce((a, ch) => a + m.measureText(ch).width, 0);
+    const x0 = cxS - widthS / 2 - FSs * 0.45, y0 = baseS - FSs * 1.2, wS = widthS + FSs * 0.9, hS = FSs * 1.62;
+    const cw = Math.ceil(wS * RES), chh = Math.ceil(hS * RES);
+    const FS = FSs * RES, PUFF = FS * 0.025, OUT = PUFF + FS * 0.13, font = `700 ${FS}px ${CARD_FONT}`;
+    const ox = (cxS - x0) * RES, oy = (baseS - y0) * RES;
+    m.font = font;
+    const track = -FS * 0.012, ws = [...text].map((ch) => m.measureText(ch).width);
+    const total = ws.reduce((a, b) => a + b, 0) + track * (text.length - 1);
+    const xs = [];
+    let xx = ox - total / 2;
+    ws.forEach((w) => { xs.push(xx + w / 2); xx += w + track; });
+    const wordL = ox - total / 2, wordR = ox + total / 2;
+    const glyphs = (k, how) => [...text].forEach((ch, i) => { if (how !== "fill") k.strokeText(ch, xs[i], oy); if (how !== "stroke") k.fillText(ch, xs[i], oy); });
+    const shape = mk(cw, chh), sk = shape.getContext("2d", { willReadFrequently: true });
+    sk.font = font; sk.textAlign = "center"; sk.lineJoin = "round";
+    sk.fillStyle = sk.strokeStyle = "#000"; sk.lineWidth = PUFF;
+    glyphs(sk);
+    const c = mk(cw, chh), k = c.getContext("2d");
+    k.drawImage(shape, 0, 0);
+    k.globalCompositeOperation = "source-in";
+    const gr = k.createLinearGradient(wordL, 0, wordR, 0);
+    gr.addColorStop(0, "#a89bf6"); gr.addColorStop(0.5, "#95a2f6"); gr.addColorStop(1, "#86c1f5");
+    k.fillStyle = gr; k.fillRect(0, 0, cw, chh);
+    k.globalCompositeOperation = "source-atop";
+    const v = k.createLinearGradient(0, oy - FS * 0.78, 0, oy + PUFF);
+    v.addColorStop(0, "rgba(255,255,255,0.2)"); v.addColorStop(0.45, "rgba(255,255,255,0)"); v.addColorStop(1, "rgba(70,72,200,0.20)");
+    k.fillStyle = v; k.fillRect(0, 0, cw, chh);
+    k.filter = `blur(${FS * 0.035}px)`;
+    k.drawImage(rim(shape, -FS * 0.035, -FS * 0.055, "rgba(86,92,214,0.55)"), 0, 0);
+    k.filter = `blur(${FS * 0.02}px)`;
+    k.drawImage(rim(shape, FS * 0.025, FS * 0.04, "rgba(255,255,255,0.4)"), 0, 0);
+    k.filter = "none";
+    // a specular capsule on the left-most bump of each letter
+    const sd = sk.getImageData(0, 0, cw, chh).data, R = Math.round(FS * 0.14);
+    ws.forEach((w, i) => {
+      const a = Math.max(R, Math.floor(xs[i] - w / 2)), b = Math.min(cw - R, Math.ceil(xs[i] + w / 2));
+      const top = (x) => { for (let y = 0; y < chh; y++) if (sd[(y * cw + x) * 4 + 3] > 128) return y; return Infinity; };
+      const tops = [];
+      for (let x = a - R; x < b + R; x++) tops[x] = top(x);
+      for (let x = a; x < b; x++) {
+        if (tops[x] === Infinity) continue;
+        let isMin = true;
+        for (let d = -R; d <= R && isMin; d++) if (tops[x + d] < tops[x]) isMin = false;
+        if (!isMin) continue;
+        let x2 = x; while (tops[x2 + 1] === tops[x]) x2++;
+        k.save();
+        k.translate((x + x2) / 2 - FS * 0.05, tops[x] + FS * 0.1); k.rotate(-0.5);
+        k.fillStyle = "rgba(255,255,255,0.92)";
+        k.beginPath(); k.ellipse(0, 0, FS * 0.07, FS * 0.03, 0, 0, Math.PI * 2); k.fill();
+        k.restore();
+        break;
+      }
+    });
+    // white outline (counters filled) + soft lilac drop shadow
+    const oc = mk(cw, chh), ok = oc.getContext("2d", { willReadFrequently: true });
+    ok.font = font; ok.textAlign = "center"; ok.lineJoin = "round";
+    ok.lineWidth = OUT; ok.strokeStyle = ok.fillStyle = "#fff";
+    glyphs(ok);
+    fillHoles(oc);
+    k.globalCompositeOperation = "destination-over";
+    k.drawImage(oc, 0, 0);
+    // a thin lilac edge and glow all round, so the white outline still reads on the pale sky under the icon
+    const lc = mk(cw, chh), lk = lc.getContext("2d");
+    lk.font = font; lk.textAlign = "center"; lk.lineJoin = "round";
+    lk.lineWidth = OUT + FS * 0.05; lk.strokeStyle = lk.fillStyle = "rgba(160,130,236,0.55)";
+    glyphs(lk);
+    k.drawImage(lc, 0, 0);
+    k.save();
+    k.shadowColor = "rgba(150,115,232,0.5)"; k.shadowBlur = FS * 0.07;
+    k.drawImage(oc, 0, 0);
+    k.shadowColor = "rgba(140,110,228,0.55)"; k.shadowBlur = FS * 0.12; k.shadowOffsetY = FS * 0.05;
+    k.drawImage(oc, 0, 0);
+    k.restore();
+    return { cv: c, x: x0, y: y0, w: wS, h: hS };
+  }
+  function star4p(k, x, y, r) {
+    const q = r * 0.2;
+    k.beginPath(); k.moveTo(x, y - r);
+    k.quadraticCurveTo(x + q, y - q, x + r, y); k.quadraticCurveTo(x + q, y + q, x, y + r);
+    k.quadraticCurveTo(x - q, y + q, x - r, y); k.quadraticCurveTo(x - q, y - q, x, y - r);
+    k.closePath();
+  }
+  function goldStar(k, x, y, r) {
+    k.save();
+    k.shadowColor = "rgba(255,200,80,0.6)"; k.shadowBlur = 12 * RES;
+    star4p(k, x, y, r); k.lineWidth = 5; k.lineJoin = "round"; k.strokeStyle = "#fff"; k.stroke();
+    k.restore();
+    star4p(k, x, y, r);
+    const gr = k.createLinearGradient(x, y - r, x, y + r);
+    gr.addColorStop(0, "#fff2a8"); gr.addColorStop(1, "#f4b42e");
+    k.fillStyle = gr; k.fill();
+  }
+  /** Pink ribbon with "Shimeji Screen Pets" along its arch, two gold sparkles beside it (trailer 1's ribbon). */
+  function drawnRibbon(text = "Shimeji Screen Pets", textW = 392) {
+    const m = mk(4, 4).getContext("2d");
+    m.font = `700 100px ${CARD_FONT}`;
+    const RFS = (100 * textW) / m.measureText(text).width;
+    const RB = { cx: 762, cy: 600, hw: textW / 2 + 30, h: 62, arch: 9, tailIn: 38, tailOut: 40, tailDy: 18, notch: 18, droop: 6 };
+    const ribbonY = (x) => RB.cy - RB.arch * (1 - Math.pow((x - RB.cx) / RB.hw, 2));
+    const paths = (k, part) => {
+      const { cx, cy, hw, h, tailIn, tailOut, tailDy, notch, droop } = RB;
+      if (part === "tails") for (const s of [-1, 1]) {
+        const xi = cx + s * (hw - tailIn), xo = cx + s * (hw + tailOut);
+        k.moveTo(xi, cy - h / 2 + tailDy); k.lineTo(xo, cy - h / 2 + tailDy + droop);
+        k.lineTo(xo - s * notch, cy + tailDy + droop * 1.5); k.lineTo(xo, cy + h / 2 + tailDy + droop * 2);
+        k.lineTo(xi, cy + h / 2 + tailDy); k.closePath();
+      } else if (part === "folds") for (const s of [-1, 1]) {
+        k.moveTo(cx + s * hw, cy + h / 2 - 2); k.lineTo(cx + s * hw, cy + h / 2 + tailDy); k.lineTo(cx + s * (hw - tailIn), cy + h / 2 + tailDy); k.closePath();
+      } else {
+        const N = 32;
+        for (let i = 0; i <= N; i++) { const x = cx - hw + (2 * hw * i) / N; i ? k.lineTo(x, ribbonY(x) - h / 2) : k.moveTo(x, ribbonY(x) - h / 2); }
+        for (let i = N; i >= 0; i--) { const x = cx - hw + (2 * hw * i) / N; k.lineTo(x, ribbonY(x) + h / 2); }
+        k.closePath();
+      }
+    };
+    const p = piece(440, 540, 640, 140), k = p.k;
+    k.lineJoin = "round";
+    const outline = (part) => {
+      k.save();
+      k.shadowColor = "rgba(200,60,130,0.35)"; k.shadowBlur = 16 * RES; k.shadowOffsetY = 6 * RES;
+      k.beginPath(); paths(k, part); k.lineWidth = 8; k.strokeStyle = "#fff"; k.stroke();
+      k.restore();
+    };
+    outline("tails");
+    k.beginPath(); paths(k, "tails");
+    const tg = k.createLinearGradient(0, RB.cy - RB.h / 2, 0, RB.cy + RB.h);
+    tg.addColorStop(0, "#f26a9f"); tg.addColorStop(1, "#d9437c");
+    k.fillStyle = tg; k.fill();
+    k.beginPath(); paths(k, "folds"); k.fillStyle = "#b02a62"; k.fill();
+    outline("band");
+    k.beginPath(); paths(k, "band");
+    const bg = k.createLinearGradient(0, RB.cy - RB.h / 2 - RB.arch, 0, RB.cy + RB.h / 2);
+    bg.addColorStop(0, "#f97fb2"); bg.addColorStop(0.5, "#f2619b"); bg.addColorStop(1, "#e64b84");
+    k.fillStyle = bg; k.fill();
+    k.save();
+    k.beginPath(); paths(k, "band"); k.clip();
+    k.beginPath();
+    for (let x = RB.cx - RB.hw; x <= RB.cx + RB.hw; x += 5) (x === RB.cx - RB.hw ? k.moveTo : k.lineTo).call(k, x, ribbonY(x) - RB.h / 2 + 6);
+    k.lineWidth = 4; k.strokeStyle = "rgba(255,255,255,0.28)"; k.stroke();
+    k.restore();
+    k.font = `700 ${RFS}px ${CARD_FONT}`; k.textAlign = "center"; k.textBaseline = "alphabetic";
+    const ws = [...text].map((ch) => k.measureText(ch).width), total = ws.reduce((a, b) => a + b, 0);
+    let acc = RB.cx - total / 2;
+    const placed = [...text].map((ch, i) => {
+      const mx = acc + ws[i] / 2; acc += ws[i];
+      return { ch, x: mx, y: ribbonY(mx) + RFS * 0.34, a: Math.atan((2 * RB.arch * (mx - RB.cx)) / (RB.hw * RB.hw)) };
+    });
+    for (const pass of ["shadow", "stroke", "fill"]) for (const q of placed) {
+      if (q.ch === " ") continue;
+      k.save(); k.translate(q.x, q.y); k.rotate(q.a); k.lineJoin = "round";
+      if (pass === "shadow") { k.lineWidth = RFS * 0.24; k.strokeStyle = "rgba(110,15,60,0.35)"; k.strokeText(q.ch, 0, RFS * 0.06); }
+      else if (pass === "stroke") { k.lineWidth = RFS * 0.22; k.strokeStyle = "#7c1a4c"; k.strokeText(q.ch, 0, 0); }
+      else { k.lineWidth = RFS * 0.03; k.strokeStyle = k.fillStyle = "#fff"; k.fillText(q.ch, 0, 0); k.strokeText(q.ch, 0, 0); }
+      k.restore();
+    }
+    goldStar(k, 483, 578, 17); goldStar(k, 1037, 578, 17);
+    return p;
+  }
+  /** "Your Screen. Your Cute Companion.": white candy letters, plum outline, white rim, soft violet glow. */
+  function drawnTagline(text = LANG === "vi" ? "Màn hình của bạn. Bạn đồng hành đáng yêu." : "Your Screen. Your Cute Companion.", cx = 745, base = 102, width = 884) {
+    const p = piece(250, 10, 990, 130), k = p.k;
+    k.font = `600 100px ${CARD_FONT}`;
+    const FS = (100 * width) / k.measureText(text).width;
+    k.font = `600 ${FS}px ${CARD_FONT}`; k.textAlign = "center"; k.lineJoin = "round";
+    k.save();
+    k.shadowColor = "rgba(140,90,230,0.55)"; k.shadowBlur = 14 * RES; k.shadowOffsetY = 4 * RES;
+    k.lineWidth = FS * 0.34; k.strokeStyle = "#fff"; k.strokeText(text, cx, base);
+    k.restore();
+    k.lineWidth = FS * 0.2;
+    const sg = k.createLinearGradient(0, base - FS * 0.8, 0, base + FS * 0.1);
+    sg.addColorStop(0, "#9a6cf5"); sg.addColorStop(1, "#6236c9");
+    k.strokeStyle = sg; k.strokeText(text, cx, base);
+    const fg = k.createLinearGradient(0, base - FS * 0.75, 0, base);
+    fg.addColorStop(0, "#ffffff"); fg.addColorStop(0.55, "#fbf7ff"); fg.addColorStop(1, "#e3d6ff");
+    k.fillStyle = fg; k.fillText(text, cx, base);
+    return p;
+  }
+  /** The Google Play badge, drawn: black, grey hairline, the four-colour play mark, white type. */
+  function drawnBadge() {
+    const [x, y, w, h, r] = BADGE, p = piece(x - 12, y - 12, w + 24, h + 24), k = p.k;
+    k.fillStyle = "#000"; k.beginPath(); k.roundRect(x, y, w, h, r); k.fill();
+    k.lineWidth = 2; k.strokeStyle = "#a6a6a6"; k.beginPath(); k.roundRect(x + 1, y + 1, w - 2, h - 2, r - 1); k.stroke();
+    // play mark: a rounded triangle split into four colours, like Google's
+    const lx = 578, ly = 699, lw = 72, lh = 80, P = [lx + lw * 0.53, ly + lh / 2];
+    const A = [lx, ly], B = [lx, ly + lh], C = [lx + lw, ly + lh / 2], top = [lx + lw * 0.74, ly + lh * 0.37], bot = [lx + lw * 0.74, ly + lh * 0.63];
+    const tri = (pts, col) => { k.beginPath(); pts.forEach(([a, b], i) => (i ? k.lineTo(a, b) : k.moveTo(a, b))); k.closePath(); k.fillStyle = col; k.fill(); };
+    k.save();
+    k.beginPath(); k.moveTo(A[0], A[1] + 6); k.quadraticCurveTo(A[0], A[1], A[0] + 6, A[1] + 3);
+    k.lineTo(C[0] - 4, C[1] - 3); k.quadraticCurveTo(C[0] + 2, C[1], C[0] - 4, C[1] + 3);
+    k.lineTo(B[0] + 6, B[1] - 3); k.quadraticCurveTo(B[0], B[1], B[0], B[1] - 6); k.closePath(); k.clip();
+    tri([A, top, P], "#00d26a"); tri([top, C, bot, P], "#ffce00"); tri([P, bot, B], "#ff3a44"); tri([A, P, B], "#1e88f5");
+    k.restore();
+    k.fillStyle = "#fff"; k.textAlign = "left"; k.textBaseline = "alphabetic";
+    const fit = (str, weight, wantW) => { k.font = `${weight} 100px ${BADGE_FONT}`; return (100 * wantW) / k.measureText(str).width; };
+    let fs = fit("GET IT ON", 500, 140); k.font = `500 ${fs}px ${BADGE_FONT}`; k.fillText("GET IT ON", 680, 719);
+    fs = fit("Google Play", 500, 280); k.font = `500 ${fs}px ${BADGE_FONT}`; k.fillText("Google Play", 677, 772);
+    return p;
+  }
+  function buildDrawn() {
+    CUT.icon = drawnIcon();
+    CUT.title = drawnTitle();
+    CUT.ribbon = drawnRibbon();
+    CUT.tagline = drawnTagline();
+    CUT.badge = drawnBadge();
+  }
+
+  // ---- the card's shimeji: each one drops from above the frame onto its own spot in the picture ----
+  const PET_G = 3000; // px/s², so a higher spot is reached sooner, like a real fall
+  /** Pet i of the card at u seconds: falls, squashes on landing and springs back, then breathes and hops now and then. */
+  function drawCardPet(c, d, i, u) {
+    const sp = CUT[d.id], v = u - PETS_IN - i * PET_GAP;
+    if (!sp || v <= 0) return;
+    const fx = sp.x + sp.fx, fy = sp.y + sp.fy, h = fy + 60; // feet on the spot; starts with its feet above the frame
+    const T = Math.sqrt((2 * h) / PET_G), k = c01(v / T), w = v - T;
+    let sx = 1, sy = 1, rot = 0, dy = 0, shadow = k * k;
+    if (k < 1) { // falling: stretched a little, wobbling
+      dy = -h * (1 - k * k);
+      sy = 1 + 0.08 * k; sx = 1 - 0.05 * k; rot = Math.sin(v * 11 + i) * 0.07;
+    } else {
+      const sq = Math.exp(-w * 6) * Math.cos(w * 18); // squash on landing, springing back
+      sy = 1 - 0.2 * sq; sx = 1 + 0.16 * sq;
+      const br = Math.sin(w * 2.6 + i * 1.3); // breathing
+      sy *= 1 + 0.022 * br; sx *= 1 - 0.014 * br;
+      rot = Math.sin(w * 1.7 + i) * 0.03;
+      const hp = (w - 0.9 - i * 0.37) % 2.6; // a little happy hop every 2.6s
+      if (w > 0.9 + i * 0.37 && hp < 0.4) { const b = Math.sin((hp / 0.4) * Math.PI); dy = -16 * b; shadow = 1 - 0.4 * b; }
+    }
+    c.fillStyle = `rgba(120,70,170,${0.17 * shadow})`;
+    c.beginPath(); c.ellipse(fx, fy + 6, 46 * (0.6 + 0.4 * shadow), 8 * (0.6 + 0.4 * shadow), 0, 0, Math.PI * 2); c.fill();
+    c.save();
+    c.translate(fx, fy + dy); c.rotate(rot); c.scale(sx, sy);
+    c.drawImage(sp.cv, -sp.fx, -sp.fy);
+    c.restore();
+  }
+
+  // ---- the end card, put together over time ----
+  /**
+   * Draws one element where it sits in the picture, moved/scaled/turned about a pivot (default: its centre).
+   * m 0..1 blends from the cut-out to the untouched picture (with its glow) as the element settles.
+   */
+  function put(c, id, o = {}) {
+    const e = CUT[id], a = o.a == null ? 1 : o.a;
+    if (!e || a <= 0) return;
+    const px = o.px == null ? e.x + e.w / 2 : o.px, py = o.py == null ? e.y + e.h / 2 : o.py;
+    c.save();
+    c.globalAlpha = a;
+    c.translate(px + (o.dx || 0), py + (o.dy || 0));
+    if (o.rot) c.rotate(o.rot);
+    c.scale(o.sx == null ? 1 : o.sx, o.sy == null ? 1 : o.sy);
+    const m = e.patch ? c01(o.m || 0) : 0;
+    if (m < 1) c.drawImage(e.cv, e.x - px, e.y - py, e.w, e.h);
+    if (m > 0) { c.globalAlpha = a * m; c.drawImage(e.patch.cv, e.patch.x - px, e.patch.y - py); }
+    c.restore();
+  }
+  const prog = (u, at, d) => c01((u - at) / d);
+  function popIn(c, id, u, extra = 0) { // decorations: spring in, then beat (hearts) or bob (paws)
+    const k = prog(u, REVEAL[id], 0.42);
+    if (k <= 0) return;
+    let s = easeOutBack(k, 3) * (1 + extra), rot = 0, dy = 0;
+    if (id.startsWith("paw")) { const v = u - REVEAL[id]; dy = Math.sin(v * 2.4) * 3; rot = Math.sin(v * 1.9) * 0.08; }
+    put(c, id, { sx: s, sy: s, a: c01(k * 3), rot, dy, m: prog(u, REVEAL[id] + 0.3, 0.3) });
+  }
+  function drawCard(c, u, f) {
+    c.drawImage(PLATE, 0, 0);
+    if (starSprite && u > 0) for (const s of TWINKLES) { // twinkles in the open sky
+      const a = Math.pow(Math.max(0, Math.sin(u * s.sp + s.ph)), 3) * c01(u / 0.4);
+      if (a < 0.02) continue;
+      const r = s.r * (0.6 + 0.6 * a);
+      c.globalAlpha = a;
+      c.drawImage(starSprite, s.x - r * 1.6, s.y - r * 1.6, r * 3.2, r * 3.2);
+    }
+    c.globalAlpha = 1;
+    // tagline drops in from the top
+    { const k = prog(u, REVEAL.tagline, 0.6), e = easeOutCubic(k); put(c, "tagline", { a: c01(k * 2), dy: -46 * (1 - e), m: prog(u, REVEAL.tagline + 0.35, 0.4) }); }
+    // the icon: there from the zoom, a little settle bounce
+    { const b = bump(u / 0.45) * (u > 0 ? 1 : 0); put(c, "icon", { sx: 1 + 0.045 * b, sy: 1 + 0.045 * b, m: 1 }); }
+    // title springs up from below the icon, squashing then stretching
+    {
+      const k = prog(u, REVEAL.title, 0.6);
+      if (k > 0) {
+        const e = easeOutBack(k, 2.6), wob = Math.sin(k * Math.PI * 2.2) * (1 - k) * 0.12;
+        put(c, "title", { a: c01(k * 3), sx: (0.35 + 0.65 * e) * (1 + wob), sy: (0.35 + 0.65 * e) * (1 - wob), dy: 30 * (1 - easeOutCubic(k)), py: 545, m: prog(u, REVEAL.title + 0.4, 0.4) });
+      }
+    }
+    // ribbon unfurls from the middle
+    {
+      const k = prog(u, REVEAL.ribbon, 0.55);
+      if (k > 0) put(c, "ribbon", { a: c01(k * 4), sx: Math.max(0.02, easeOutBack(k, 1.8)), sy: 0.55 + 0.45 * easeOutCubic(k), m: prog(u, REVEAL.ribbon + 0.4, 0.4) });
+    }
+    // decorations pop in; hearts beat a double beat every 1.6s
+    for (const id of ["heartT", "heartB", "heartS", "heartD"]) {
+      const v = u - REVEAL[id] - 0.5, q = v > 0 ? v % 1.6 : -1;
+      popIn(c, id, u, q >= 0 ? 0.17 * (bump(q / 0.22) + 0.7 * bump((q - 0.27) / 0.22)) : 0);
+    }
+    popIn(c, "pawL", u); popIn(c, "pawR", u);
+    // garland drops from the top; the bee swings in on its ribbon and keeps swaying
+    {
+      const k = prog(u, REVEAL.garland, 0.7);
+      if (k > 0) {
+        const dy = -120 * (1 - easeOutBack(k, 1.6)), v = u - REVEAL.garland;
+        const ang = 0.55 * Math.exp(-1.1 * v) * Math.sin(4.4 * v + 0.6) + 0.07 * Math.sin(1.8 * v);
+        put(c, "bee", { px: BEE_PIVOT[0], py: BEE_PIVOT[1], dy, rot: ang, a: c01(k * 4) });
+        put(c, "garland", { dy, a: c01(k * 4), m: prog(u, REVEAL.garland + 0.5, 0.4) });
+      }
+    }
+    // the sleepy one drifts in on its cloud, then bobs and breathes
+    {
+      const k = prog(u, REVEAL.sleeper, 1.0), v = u - REVEAL.sleeper;
+      if (k > 0) put(c, "sleeper", { a: c01(k * 3), dx: -260 * (1 - easeOutCubic(k)), dy: Math.sin(v * 1.6) * 4, py: 728, sy: 1 + 0.025 * Math.sin(v * 2.4), m: prog(u, REVEAL.sleeper + 0.7, 0.5) });
+    }
+    // the shimeji drop onto their spots, one by one
+    CARD_PETS.forEach((d, i) => drawCardPet(c, d, i, u));
+    // badge rises from below, later pops and shines
+    {
+      const k = prog(u, REVEAL.badge, 0.6);
+      if (k > 0) {
+        const dy = 190 * (1 - easeOutBack(k, 1.7)), pulse = bump((u - 2.5) / 0.45) + bump((u - 4.1) / 0.45), s = 1 + 0.055 * pulse;
+        const [bx, by, bw, bh, br] = BADGE, cx = bx + bw / 2, cy = by + bh / 2;
+        put(c, "badge", { dy, sx: s, sy: s, a: c01(k * 4), m: prog(u, REVEAL.badge + 0.45, 0.4) });
+        const shine = [prog(u, 2.75, 0.75), prog(u, 4.35, 0.75)].find((x) => x > 0 && x < 1);
+        if (shine) {
+          c.save();
+          c.translate(cx, cy + dy); c.scale(s, s); c.translate(-cx, -cy);
+          c.beginPath(); c.roundRect(bx, by, bw, bh, br); c.clip();
+          c.translate(lerp(bx - 100, bx + bw + 100, easeInOutSine(shine)), cy); c.rotate(0.38);
+          const gr = c.createLinearGradient(-56, 0, 56, 0);
+          gr.addColorStop(0, "rgba(255,255,255,0)"); gr.addColorStop(0.5, "rgba(255,255,255,0.42)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+          c.fillStyle = gr; c.fillRect(-56, -210, 112, 420);
+          c.restore();
+        }
+      }
+    }
+    // a burst of stars around the icon as the card lands
+    if (u > 0 && u < 1.1 && starSprite) {
+      const q = u / 1.1, e = easeOutCubic(q), cx = ART[0] + ART[2] / 2, cy = ART[1] + ART[2] / 2, rr = mulberry32(41);
+      c.globalAlpha = 1 - q * q;
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + rr() * 0.3, d = 180 + (150 + rr() * 120) * e, s = (13 + rr() * 13) * (1 - 0.5 * q);
+        c.drawImage(starSprite, cx + Math.cos(a) * d - s * 1.6, cy + Math.sin(a) * d - s * 1.6, s * 3.2, s * 3.2);
+      }
+      c.globalAlpha = 1;
+    }
+  }
+  /** Where the icon is on the stage right now (it rides the floating phone and the camera). */
+  function iconStage(t, cam) {
+    const m = phoneMotion(t), x = 1191 + m.x + ICON.x, y = 145 + m.y + ICON.y;
+    return [cam.tx + cam.Z * x, cam.ty + cam.Z * y, cam.Z * ICON.s];
+  }
+  function drawCardDebug(c) {
+    c.save(); c.scale(OSC, OSC);
+    if (CARD_DEBUG === 1) {
+      c.drawImage(PLATE, 0, 0);
+      c.strokeStyle = "red"; c.lineWidth = 1;
+      for (const b of Object.values(CARD_BOX)) c.strokeRect(b[0] + 0.5, b[1] + 0.5, b[2], b[3]);
+      for (const p of CARD_PETS) { c.strokeRect(p.box[0] + 0.5, p.box[1] + 0.5, p.box[2], p.box[3]); c.beginPath(); c.moveTo(p.box[0], p.foot); c.lineTo(p.box[0] + p.box[2], p.foot); c.stroke(); }
+    } else {
+      c.fillStyle = "#2a2340"; c.fillRect(0, 0, OW, OH);
+      for (const e of Object.values(CUT)) c.drawImage(e.cv, e.x, e.y, e.w, e.h);
+    }
+    c.restore();
+  }
+  function renderOutro(t, f, cam) {
+    const c = oc;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, W, H);
+    if (CARD_DEBUG && PLATE) { drawCardDebug(c); return; }
+    if (t < T_OPEN || !ICON || !PLATE) return;
+    // iOS launch: a rounded window grows from the icon to the full frame. The card inside is mapped so the
+    // icon artwork fills the window at the start; the visible part of the card widens to all of it.
+    const p = easeInOutCubic(c01((t - T_OPEN) / OPEN_D));
+    const [ix, iy, is] = iconStage(t, cam);
+    const sc0 = is / ART[2], sc = sc0 * Math.pow(OSC / sc0, p);
+    const sx = lerp(ART[0], 0, p), sy = lerp(ART[1], 0, p), sw = lerp(ART[2], OW, p), sh = lerp(ART[2], OH, p);
+    const dx = lerp(ix, 0, p), dy = lerp(iy, 0, p), cw = sw * sc, ch = sh * sc;
+    const rad = Math.min(cw, ch) * 0.225 * Math.pow(1 - p, 0.6);
+    if (p < 1) { c.fillStyle = `rgba(40,12,70,${0.22 * p})`; c.fillRect(0, 0, W, H); }
+    const u = t - T_CARD, kb = 1 + 0.035 * easeInOutSine(c01(u / Math.max(1, DUR - T_CARD))); // slow push-in on the card
+    c.save();
+    c.translate(W / 2, H / 2); c.scale(kb, kb); c.translate(-W / 2, -H / 2);
+    if (p < 1) {
+      c.save();
+      c.shadowColor = "rgba(60,15,110,0.45)"; c.shadowBlur = 60; c.shadowOffsetY = 24;
+      c.fillStyle = "#f3e6ff"; c.beginPath(); c.roundRect(dx, dy, cw, ch, rad); c.fill();
+      c.restore();
+    }
+    c.beginPath(); c.roundRect(dx, dy, cw, ch, rad); c.clip();
+    c.translate(dx - sc * sx, dy - sc * sy); c.scale(sc, sc); // card source px from here on
+    drawCard(c, u, f);
+    c.restore();
   }
 
   // ---- the scene in the phone (trailer 1, portrait) ----
@@ -1191,6 +1820,7 @@
     renderHome(f, t);
     renderPhone(t, f);
     drawHands(t, f);
+    renderOutro(t, f, cam);
     syncCssAnimations(t);
     if (T1) T1.seek(sceneFrame(t)); // keeps playing: its sky and clouds are the home screen's wallpaper
   }
@@ -1239,7 +1869,15 @@
     const fonts = document.fonts ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 4000))]) : null;
     const imgs = [...$$("img")].map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; })));
     const t1 = await sceneReady;
-    await Promise.all([fonts, petsLoaded, ...imgs]);
+    const cardFonts = Promise.race([Promise.all(["600 100px Fredoka", "700 100px Fredoka", "500 100px Poppins"].map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 4000))]);
+    await Promise.all([fonts, cardFonts, petsLoaded, ...imgs, OUTRO.decode().catch(() => {}), LOGO.decode().catch(() => {})]);
+    buildCard(); // take the end card apart into sky + elements + shimeji
+    { // the Mooshi icon's place on the screen (layout only: transforms don't count)
+      const scr = $(".screen");
+      let x = 0, y = 0;
+      for (let el = mooshiIc; el && el !== scr; el = el.offsetParent) { x += el.offsetLeft; y += el.offsetTop; }
+      ICON = { x, y, s: mooshiIc.offsetWidth };
+    }
     // when does the giant hit the floor in this take? the page's shake, hops and the rest of the timeline follow it
     for (let f = 240; f < 900; f++) { t1.seek(f); if (t1.giant() && t1.giant().state === "rest") { IMPACT_T = videoAt(f); break; } }
     const els = t1.debug.elems, cloudId = els.findIndex((e) => e && e.kind === "cloud");
@@ -1263,7 +1901,8 @@
     if (qs.has("t")) frame = clamp(Math.round(parseFloat(qs.get("t")) * FPS), 0, FRAMES);
     window.trailer2 = {
       fps: FPS, frames: FRAMES, duration: DUR, get impact() { return IMPACT_T; },
-      get times() { return { home: T_HOME, swipe: T_SWIPE, grab1: T_GRAB1, grab2: T_GRAB2 }; },
+      get times() { return { home: T_HOME, swipe: T_SWIPE, grab1: T_GRAB1, grab2: T_GRAB2, tap: T_TAP, open: T_OPEN, card: T_CARD }; },
+      get icon() { return ICON; },
       seek(f) { playing = false; frame = clamp(f | 0, 0, FRAMES); render(frame); },
       play() { playing = true; last = performance.now(); },
       pause() { playing = false; },

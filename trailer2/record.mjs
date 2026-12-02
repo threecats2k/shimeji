@@ -6,7 +6,7 @@
  *
  * Needs: Google Chrome, ffmpeg, and the site served locally:
  *   python3 -m http.server 5317 --directory website
- *   node website/trailer2/record.mjs --seed 1 --dur 16 --lang en --out mooshi-trailer2.mp4
+ *   node website/trailer2/record.mjs --seed 1 --dur 27.5 --lang en --out mooshi-trailer2.mp4
  *
  * Options: --url (default http://localhost:5317/trailer2/)  --seed  --dur  --lang en|vi  --out
  *          CHROME=/path/to/chrome to use another browser binary.
@@ -21,7 +21,7 @@ const arg = (name, def) => {
   return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : def;
 };
 const base = arg("url", "http://localhost:5317/trailer2/");
-const seed = arg("seed", "1"), dur = arg("dur", "16"), lang = arg("lang", "en");
+const seed = arg("seed", "1"), dur = arg("dur", "27.5"), lang = arg("lang", "en");
 const out = resolve(arg("out", `mooshi-trailer2-seed${seed}-${lang}.mp4`));
 const pageUrl = `${base}?hud=0&autoplay=0&seed=${seed}&dur=${dur}&lang=${lang}`;
 const CHROME = process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
