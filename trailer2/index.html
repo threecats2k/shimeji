@@ -116,9 +116,7 @@
   .side .sp { display: inline-block; }
   .side .emo { display: inline-block; vertical-align: top; margin: 0.12em 0 0 0.1em; transform-origin: 50% 80%;
                filter: drop-shadow(0 0.05em 0.08em rgba(140, 110, 228, 0.55)); }
-  .side .l-big { margin-top: -0.04em; }
-  .side .l-small { margin-top: 0.02em; }
-  .side .dash { display: block; height: 16px; margin: 2px 0 6px; }
+  .side .dash { display: block; height: 16px; margin: 0 0 8px; }
   .side .dash b { display: inline-block; width: 70px; height: 14px; border-radius: 7px; background: linear-gradient(90deg, #a89bf6, #86c1f5);
                   box-shadow: 0 0 0 5px #fff, 0 0 0 7px rgba(160, 130, 236, 0.55), 0 6px 14px rgba(140, 110, 228, 0.55); }
 
@@ -1821,8 +1819,8 @@
 
   // ---- side titles: when the giant lands, a line on each side of the phone ----
   const SIDE_TXT = LANG === "vi"
-    ? { L: [["l-meet", "Gặp *Mooshi*:"], ["l-big", "Thú cưng"], ["l-small", "trên điện thoại! 🐾"]], R: ["Đi", "Nhảy", "Bò"] }
-    : { L: [["l-meet", "Meet *Mooshi*:"], ["l-big", "Screen pets"], ["l-small", "on your phone! 🐾"]], R: ["Walk", "Jump", "Crawl"] };
+    ? { L: [["l-meet", "Gặp *Mooshi*:"], ["l-big", "Thú cưng"], ["l-small", "trên điện"], ["l-small", "thoại! 🐾"]], R: ["Đi", "Nhảy", "Bò"] }
+    : { L: [["l-meet", "Meet *Mooshi*:"], ["l-big", "Screen pets"], ["l-small", "on your"], ["l-small", "phone! 🐾"]], R: ["Walk", "Jump", "Crawl"] };
   const sideL = $("#sideL"), sideR = $("#sideR");
   const SIDE_IN_L = 0.05, SIDE_IN_R = 0.32, SIDE_OUT = 0.55; // after the impact; out before the tap
   // Letters are drawn like the end card's "Mooshi" title (drawnTitle): Fredoka jelly with a gloss rim, a specular
@@ -1831,9 +1829,11 @@
     lilac: { g: ["#a89bf6", "#95a2f6", "#86c1f5"], shade: "rgba(70,72,200,0.20)", rim: "rgba(86,92,214,0.55)" },
     pink: { g: ["#ffa6d4", "#fb8ac4", "#f37ab8"], shade: "rgba(196,48,128,0.20)", rim: "rgba(206,60,140,0.55)" },
   };
+  const SIDE_FS = 92;
   const SIDE_STYLE = {
-    "l-meet": { fs: 88, pal: "lilac" }, "l-big": { fs: 108, pal: "pink" }, "l-small": { fs: LANG === "vi" ? 60 : 70, pal: "lilac" },
-    "l-walk": { fs: 152, pal: "lilac" }, "l-jump": { fs: 152, pal: "pink" }, "l-crawl": { fs: 152, pal: "lilac" },
+    // one size on both sides, so the two blocks balance
+    "l-meet": { fs: SIDE_FS, pal: "lilac" }, "l-big": { fs: SIDE_FS, pal: "pink" }, "l-small": { fs: SIDE_FS, pal: "lilac" },
+    "l-walk": { fs: SIDE_FS, pal: "lilac" }, "l-jump": { fs: SIDE_FS, pal: "pink" }, "l-crawl": { fs: SIDE_FS, pal: "lilac" },
   };
   const SIDE_FONT = LANG === "vi" ? 'Kodchasan, "Arial Rounded MT Bold", sans-serif' : CARD_FONT;
   const PAW = (x, y, s, r) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><ellipse cx="0" cy="12" rx="20" ry="16"/>` +
