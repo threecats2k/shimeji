@@ -105,31 +105,22 @@
 
   /* side titles: pop in when the giant lands, one on each side of the zoomed phone (sticker letters like the Mooshi logo) */
   .side { position: absolute; top: 0; height: 1080px; width: 700px; display: flex; flex-direction: column; justify-content: center; align-items: center;
-          text-align: center; z-index: 8; pointer-events: none; font-family: "Fredoka", sans-serif; font-weight: 700; line-height: 1.04; will-change: transform, opacity;
-          --ow: 15px; --sy: 10px; --sb: 12px; --sc: rgba(84, 34, 150, 0.32); }
-  .side.vi { font-family: "Kodchasan", sans-serif; }
-  #sideL { left: 12px; } #sideR { right: 12px; }
-  .side .tl { position: relative; display: block; white-space: nowrap; letter-spacing: 0.04em; }
-  .side .tl .lo { position: absolute; left: 0; top: 0; right: 0; filter: drop-shadow(0 var(--sy) var(--sb) var(--sc)); }
-  .side .tl .lo .ch { color: #fff; -webkit-text-stroke: var(--ow) #fff; }
+          text-align: center; z-index: 8; pointer-events: none; line-height: 1.04; will-change: transform, opacity; }
+  #sideL { left: 4px; } #sideR { right: 4px; }
+  .side .tl { position: relative; display: block; white-space: nowrap; line-height: 1.04; }
+  .side .tl .lo { position: absolute; left: 0; top: 0; right: 0; }
   .side .tl .lo .emo { visibility: hidden; }
   .side .tl .lf { position: relative; display: block; }
-  .side .ch { position: relative; display: inline-block; will-change: transform; transform-origin: 50% 85%; }
-  .side .ch i { font-style: normal; }
-  .side .ch .f { position: relative; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .side .ch .g { position: absolute; left: 0; top: 0; color: transparent; pointer-events: none;
-                 background: linear-gradient(180deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0) 46%); -webkit-background-clip: text; background-clip: text; }
-  .side .sp { display: inline-block; width: 0.24em; }
-  .side .emo { display: inline-block; margin-left: 0.12em; filter: drop-shadow(0 6px 8px rgba(84, 34, 150, 0.3)); transform-origin: 50% 80%; }
-  .side .l-meet { font-size: 74px; --grad: linear-gradient(180deg, #7b4be0 0%, #4b23a6 100%); }
-  .side .l-meet .ch.hl { --grad: linear-gradient(180deg, #a582ff 0%, #7a5cf5 48%, #4a5ff0 100%); }
-  .side .l-big { font-size: 100px; margin-top: 4px; --grad: linear-gradient(180deg, #ff8fd0 0%, #e24ba8 55%, #b52f95 100%); }
-  .side .l-small { font-size: 60px; margin-top: 8px; --grad: linear-gradient(180deg, #7b4be0 0%, #4b23a6 100%); }
-  .side .l-walk { font-size: 118px; --grad: linear-gradient(180deg, #7ff0d8 0%, #22c2a6 50%, #0f9389 100%); }
-  .side .l-jump { font-size: 118px; --grad: linear-gradient(180deg, #ffa3d6 0%, #f25caf 50%, #c93391 100%); }
-  .side .l-crawl { font-size: 118px; --grad: linear-gradient(180deg, #ffd16b 0%, #ff9f3d 50%, #f0702a 100%); }
-  .side .dash { display: block; height: 14px; margin: 10px 0 6px; }
-  .side .dash b { display: inline-block; width: 56px; height: 12px; border-radius: 6px; background: #fff; box-shadow: 0 5px 10px rgba(84, 34, 150, 0.22); }
+  .side .ch { position: relative; display: inline-block; vertical-align: top; will-change: transform; transform-origin: 50% 85%; }
+  .side .ch canvas { display: block; }
+  .side .sp { display: inline-block; }
+  .side .emo { display: inline-block; vertical-align: top; margin: 0.12em 0 0 0.1em; transform-origin: 50% 80%;
+               filter: drop-shadow(0 0.05em 0.08em rgba(140, 110, 228, 0.55)); }
+  .side .l-big { margin-top: -0.04em; }
+  .side .l-small { margin-top: 0.02em; }
+  .side .dash { display: block; height: 16px; margin: 2px 0 6px; }
+  .side .dash b { display: inline-block; width: 70px; height: 14px; border-radius: 7px; background: linear-gradient(90deg, #a89bf6, #86c1f5);
+                  box-shadow: 0 0 0 5px #fff, 0 0 0 7px rgba(160, 130, 236, 0.55), 0 6px 14px rgba(140, 110, 228, 0.55); }
 
   #hud { position: fixed; left: 12px; bottom: 12px; font: 12px/1.5 ui-monospace, Menlo, monospace; color: #fff;
          background: rgba(0, 0, 0, 0.6); padding: 8px 12px; border-radius: 10px; user-select: none; z-index: 9; }
@@ -1834,42 +1825,124 @@
     : { L: [["l-meet", "Meet *Mooshi*:"], ["l-big", "Screen pets"], ["l-small", "on your phone! 🐾"]], R: ["Walk", "Jump", "Crawl"] };
   const sideL = $("#sideL"), sideR = $("#sideR");
   const SIDE_IN_L = 0.05, SIDE_IN_R = 0.32, SIDE_OUT = 0.55; // after the impact; out before the tap
-  // 🐾 drawn to match the letters (the system emoji is black): two pink paws with a white sticker edge
+  // Letters are drawn like the end card's "Mooshi" title (drawnTitle): Fredoka jelly with a gloss rim, a specular
+  // dot, a white outline with filled counters and a lilac edge + glow. Two colours only: lilac (the logo) and pink (the ribbon).
+  const JELLY = {
+    lilac: { g: ["#a89bf6", "#95a2f6", "#86c1f5"], shade: "rgba(70,72,200,0.20)", rim: "rgba(86,92,214,0.55)" },
+    pink: { g: ["#ffa6d4", "#fb8ac4", "#f37ab8"], shade: "rgba(196,48,128,0.20)", rim: "rgba(206,60,140,0.55)" },
+  };
+  const SIDE_STYLE = {
+    "l-meet": { fs: 88, pal: "lilac" }, "l-big": { fs: 108, pal: "pink" }, "l-small": { fs: LANG === "vi" ? 60 : 70, pal: "lilac" },
+    "l-walk": { fs: 152, pal: "lilac" }, "l-jump": { fs: 152, pal: "pink" }, "l-crawl": { fs: 152, pal: "lilac" },
+  };
+  const SIDE_FONT = LANG === "vi" ? 'Kodchasan, "Arial Rounded MT Bold", sans-serif' : CARD_FONT;
   const PAW = (x, y, s, r) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><ellipse cx="0" cy="12" rx="20" ry="16"/>` +
     `<circle cx="-22" cy="-12" r="8.5"/><circle cx="-8" cy="-24" r="9"/><circle cx="8" cy="-24" r="9"/><circle cx="22" cy="-12" r="8.5"/></g>`;
+  const PAWS = PAW(36, 62, 0.95, -18) + PAW(88, 34, 0.8, 16);
   const PAWS_SVG = `<svg viewBox="0 0 120 100" width="1.15em" height="0.96em" style="overflow:visible;vertical-align:-0.06em">` +
-    `<defs><linearGradient id="pawG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9ad6"/><stop offset="1" stop-color="#d9479f"/></linearGradient></defs>` +
-    `<g fill="#fff" stroke="#fff" stroke-width="13" stroke-linejoin="round">${PAW(36, 62, 0.95, -18)}${PAW(88, 34, 0.8, 16)}</g>` +
-    `<g fill="url(#pawG)">${PAW(36, 62, 0.95, -18)}${PAW(88, 34, 0.8, 16)}</g></svg>`;
-  /** One line of sticker letters: white outline + gradient fill + gloss, each letter its own span to animate. */
+    `<defs><linearGradient id="pawG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${JELLY.pink.g[0]}"/><stop offset="1" stop-color="${JELLY.pink.g[2]}"/></linearGradient></defs>` +
+    `<g fill="rgba(160,130,236,0.55)" stroke="rgba(160,130,236,0.55)" stroke-width="19" stroke-linejoin="round">${PAWS}</g>` +
+    `<g fill="#fff" stroke="#fff" stroke-width="14" stroke-linejoin="round">${PAWS}</g><g fill="url(#pawG)">${PAWS}</g></svg>`;
+  /** One jelly letter at fs px: returns its fill and outline canvases (drawn at RES×) and its layout box. */
+  function jellyLetter(ch, fs, pal, lineW, xoff) {
+    const P = JELLY[pal], FS = fs * RES, PUFF = FS * 0.025, OUT = PUFF + FS * 0.13, font = `700 ${FS}px ${SIDE_FONT}`;
+    const m = mk(4, 4).getContext("2d"); m.font = font;
+    const adv = m.measureText(ch).width, pad = FS * 0.32;
+    const cw = Math.ceil(adv + pad * 2), chh = Math.ceil(FS * 1.62), ox = cw / 2, oy = FS * 1.2;
+    const glyph = (k, how) => { if (how !== "fill") k.strokeText(ch, ox, oy); if (how !== "stroke") k.fillText(ch, ox, oy); };
+    const shape = mk(cw, chh), sk = shape.getContext("2d", { willReadFrequently: true });
+    sk.font = font; sk.textAlign = "center"; sk.lineJoin = "round"; sk.fillStyle = sk.strokeStyle = "#000"; sk.lineWidth = PUFF;
+    glyph(sk);
+    const c = mk(cw, chh), k = c.getContext("2d");
+    k.drawImage(shape, 0, 0);
+    k.globalCompositeOperation = "source-in";
+    const L = pad - xoff * RES, gr = k.createLinearGradient(L, 0, L + lineW * RES, 0); // one gradient across the whole line
+    gr.addColorStop(0, P.g[0]); gr.addColorStop(0.5, P.g[1]); gr.addColorStop(1, P.g[2]);
+    k.fillStyle = gr; k.fillRect(0, 0, cw, chh);
+    k.globalCompositeOperation = "source-atop";
+    const v = k.createLinearGradient(0, oy - FS * 0.78, 0, oy + PUFF);
+    v.addColorStop(0, "rgba(255,255,255,0.2)"); v.addColorStop(0.45, "rgba(255,255,255,0)"); v.addColorStop(1, P.shade);
+    k.fillStyle = v; k.fillRect(0, 0, cw, chh);
+    k.filter = `blur(${FS * 0.035}px)`;
+    k.drawImage(rim(shape, -FS * 0.035, -FS * 0.055, P.rim), 0, 0);
+    k.filter = `blur(${FS * 0.02}px)`;
+    k.drawImage(rim(shape, FS * 0.025, FS * 0.04, "rgba(255,255,255,0.4)"), 0, 0);
+    k.filter = "none";
+    { // the specular capsule on the letter's left-most top bump
+      const sd = sk.getImageData(0, 0, cw, chh).data, R = Math.round(FS * 0.14);
+      const top = (x) => { for (let y = 0; y < chh; y++) if (sd[(y * cw + x) * 4 + 3] > 128) return y; return Infinity; };
+      const a = Math.max(R, Math.floor(ox - adv / 2)), b = Math.min(cw - R - 1, Math.ceil(ox + adv / 2)), tops = [];
+      for (let x = a - R; x <= b + R; x++) tops[x] = top(x);
+      for (let x = a; x < b; x++) {
+        if (tops[x] === Infinity) continue;
+        let isMin = true;
+        for (let d = -R; d <= R && isMin; d++) if (tops[x + d] < tops[x]) isMin = false;
+        if (!isMin) continue;
+        let x2 = x; while (tops[x2 + 1] === tops[x]) x2++;
+        k.save();
+        k.translate((x + x2) / 2 - FS * 0.05, tops[x] + FS * 0.1); k.rotate(-0.5);
+        k.fillStyle = "rgba(255,255,255,0.92)";
+        k.beginPath(); k.ellipse(0, 0, FS * 0.07, FS * 0.03, 0, 0, Math.PI * 2); k.fill();
+        k.restore();
+        break;
+      }
+    }
+    // outline layer: lilac edge + glow under a white outline with filled counters
+    const oc = mk(cw, chh), ok = oc.getContext("2d", { willReadFrequently: true });
+    ok.font = font; ok.textAlign = "center"; ok.lineJoin = "round"; ok.lineWidth = OUT; ok.strokeStyle = ok.fillStyle = "#fff";
+    glyph(ok);
+    fillHoles(oc);
+    const o = mk(cw, chh), lk = o.getContext("2d");
+    lk.font = font; lk.textAlign = "center"; lk.lineJoin = "round";
+    lk.lineWidth = OUT + FS * 0.05; lk.strokeStyle = lk.fillStyle = "rgba(160,130,236,0.55)";
+    glyph(lk);
+    lk.shadowColor = "rgba(150,115,232,0.5)"; lk.shadowBlur = FS * 0.07; lk.drawImage(oc, 0, 0);
+    lk.shadowColor = "rgba(140,110,228,0.55)"; lk.shadowBlur = FS * 0.12; lk.shadowOffsetY = FS * 0.05; lk.drawImage(oc, 0, 0);
+    return { fill: c, out: o, adv: adv / RES, pad: pad / RES, w: cw / RES, h: chh / RES };
+  }
+  /** One line: an outline layer under a fill layer, each letter its own pair of canvases to animate. */
   function sideLine(cls, text) {
+    const { fs, pal } = SIDE_STYLE[cls];
     const line = document.createElement("span");
     line.className = "tl " + cls;
-    let brand = false, lo = "", lf = "";
+    line.style.fontSize = fs + "px";
+    const lo = document.createElement("span"), lf = document.createElement("span");
+    lo.className = "lo"; lf.className = "lf";
+    const m = mk(4, 4).getContext("2d"); m.font = `700 ${fs}px ${SIDE_FONT}`;
+    const track = fs * 0.045, chars = Array.from(text).filter((c) => c !== "*");
+    const lineW = chars.reduce((a, c) => a + (c === "🐾" ? 0 : m.measureText(c).width + track), 0);
+    let brand = false, x = 0;
     for (const c of Array.from(text)) {
       if (c === "*") { brand = !brand; continue; }
-      if (c === " ") { lo += '<span class="sp"></span>'; lf += '<span class="sp"></span>'; continue; }
-      if (c === "🐾") { lo += `<span class="emo">${PAWS_SVG}</span>`; lf += `<span class="emo">${PAWS_SVG}</span>`; continue; }
-      const hl = brand ? " hl" : "";
-      lo += `<span class="ch${hl}">${c}</span>`;
-      lf += `<span class="ch${hl}"><i class="f">${c}</i><i class="g">${c}</i></span>`;
+      if (c === " ") { const w = m.measureText(" ").width * 0.9; for (const l of [lo, lf]) l.insertAdjacentHTML("beforeend", `<span class="sp" style="width:${w}px"></span>`); x += w; continue; }
+      if (c === "🐾") { for (const l of [lo, lf]) l.insertAdjacentHTML("beforeend", `<span class="emo">${PAWS_SVG}</span>`); continue; }
+      const j = jellyLetter(c, fs, pal, lineW, x);
+      for (const [l, cv] of [[lo, j.out], [lf, j.fill]]) {
+        const s = document.createElement("span");
+        s.className = "ch" + (brand ? " hl" : "");
+        s.style.cssText = `width:${j.adv + track}px;height:${fs * 1.12}px`;
+        cv.style.cssText = `position:absolute;left:${-j.pad}px;top:${-fs * 0.25}px;width:${j.w}px;height:${j.h}px`;
+        s.appendChild(cv);
+        l.appendChild(s);
+      }
+      x += j.adv + track;
     }
-    line.innerHTML = `<span class="lo">${lo}</span><span class="lf">${lf}</span>`;
+    line.append(lo, lf);
     return line;
   }
+  let SL = [], SR = [], SR_DASH = [];
+  // each letter is a pair: [fill, outline]; both get the same transform
+  const sideLetters = (host) => $$(".tl", host).map((l) => { const o = $$(".lo .ch, .lo .emo", l); return $$(".lf .ch, .lf .emo", l).map((el, i) => [el, o[i]]); });
+  const setPair = (pr, op, tf) => { for (const el of pr) { el.style.opacity = op; el.style.transform = tf; } };
+  /** Built at boot, once the fonts are in (the letters are canvases). */
   function buildSides() {
-    if (LANG === "vi") { sideL.classList.add("vi"); sideR.classList.add("vi"); }
     for (const [cls, txt] of SIDE_TXT.L) sideL.appendChild(sideLine(cls, txt));
     SIDE_TXT.R.forEach((w, i) => {
       if (i) sideR.insertAdjacentHTML("beforeend", '<span class="dash"><b></b></span>');
       sideR.appendChild(sideLine(["l-walk", "l-jump", "l-crawl"][i], w));
     });
+    SL = sideLetters(sideL); SR = sideLetters(sideR); SR_DASH = $$(".dash", sideR);
   }
-  buildSides();
-  // each letter is a pair: [fill, outline]; both get the same transform
-  const sideLetters = (host) => $$(".tl", host).map((l) => { const o = $$(".lo .ch, .lo .emo", l); return $$(".lf .ch, .lf .emo", l).map((el, i) => [el, o[i]]); });
-  const setPair = (pr, op, tf) => { for (const el of pr) { el.style.opacity = op; el.style.transform = tf; } };
-  const SL = sideLetters(sideL), SR = sideLetters(sideR), SR_DASH = $$(".dash", sideR);
   /** Letter pop: drops in from above, squashes and settles (k = 0..1 from its own start). */
   function popIn(k) {
     const e = easeOutBack(c01(k), 2.4), sq = k > 0.55 && k < 1.3 ? Math.sin(((k - 0.55) / 0.75) * Math.PI) * 0.12 : 0;
@@ -1992,6 +2065,7 @@
     const cardFonts = Promise.race([Promise.all(["600 100px Fredoka", "700 100px Fredoka", "500 100px Poppins"].map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 4000))]);
     await Promise.all([fonts, cardFonts, petsLoaded, ...imgs, OUTRO.decode().catch(() => {}), LOGO.decode().catch(() => {})]);
     buildCard(); // take the end card apart into sky + elements + shimeji
+    buildSides(); // the side titles, drawn like the card's title
     { // the Mooshi icon's place on the screen (layout only: transforms don't count)
       const scr = $(".screen");
       let x = 0, y = 0;
